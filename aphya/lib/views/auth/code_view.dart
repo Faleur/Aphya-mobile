@@ -225,6 +225,9 @@ class _CodeBoxes extends StatelessWidget {
           Positioned.fill(
             child: Opacity(
               opacity: 0,
+              // Invisible mais présent pour le navigateur et les lecteurs
+              // d'écran : le champ reçoit le focus, Ctrl+V et « Coller ».
+              alwaysIncludeSemantics: true,
               child: TextField(
                 key: const ValueKey('code'),
                 controller: controller,
@@ -233,7 +236,7 @@ class _CodeBoxes extends StatelessWidget {
                 keyboardType: TextInputType.number,
                 maxLength: length,
                 showCursor: false,
-                enableInteractiveSelection: false,
+                // Laissé actif : Ctrl+V / Ctrl+C / Ctrl+X et « Coller » marchent.
                 autofillHints: const [AutofillHints.oneTimeCode],
                 inputFormatters: [
                   const AsciiDigitsFormatter(),

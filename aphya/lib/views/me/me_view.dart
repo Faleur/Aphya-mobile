@@ -81,7 +81,7 @@ class MeView extends StatelessWidget {
             MenuItem(
               Icons.near_me_rounded,
               'Aphya Find',
-              subtitle: 'Pharmacies proches',
+              subtitle: 'Médecins et pharmacies proches',
               onTap: () => push(const FindView(standalone: true)),
             ),
           ],

@@ -13,8 +13,11 @@ import '../../utils/app_colors.dart';
 
 /// Fond de carte et calcul d'itinéraire : les mêmes que le site (pharmacy_route.js).
 /// CARTO (données OpenStreetMap) ; OSRM pour le tracé sur la route.
-const _tiles =
-    'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png';
+/// OpenStreetMap d'abord (CARTO affiche maintenant « API KEY REQUIRED »
+/// sans clé) ; CARTO en secours si une tuile ne charge pas.
+const _tiles = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const _tilesBackup =
+    'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png';
 const _osrm = 'https://router.project-osrm.org/route/v1/driving/';
 const kinshasa = LatLng(-4.325, 15.322);
 
@@ -64,9 +67,9 @@ class MapPlace {
 /// Couche de tuiles commune à toutes les cartes de l'application.
 TileLayer aphyaTiles() => TileLayer(
   urlTemplate: _tiles,
-  subdomains: const ['a', 'b', 'c', 'd'],
+  fallbackUrl: _tilesBackup,
   userAgentPackageName: 'cd.aphya.app',
-  maxZoom: 20,
+  maxZoom: 19,
 );
 
 Widget mapAttribution() => const Align(
@@ -74,7 +77,7 @@ Widget mapAttribution() => const Align(
   child: Padding(
     padding: EdgeInsets.all(4),
     child: Text(
-      '© OpenStreetMap © CARTO',
+      '© Contributeurs OpenStreetMap',
       style: TextStyle(fontSize: 9.5, color: AppColors.textSecondary),
     ),
   ),

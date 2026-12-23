@@ -132,6 +132,9 @@ void _insert(EditableTextState editable, String char) {
 bool _onKey(KeyEvent event) {
   if (event is KeyUpEvent) return false;
   final keyboard = HardwareKeyboard.instance;
+  // Raccourcis (Ctrl/Cmd + C, X, V, A, Z…) : jamais interceptés, le système
+  // et le champ de texte s'en chargent, quelle que soit la disposition.
+  if (keyboard.isMetaPressed) return false;
   if (_onDigitRow(event, keyboard)) return true;
   if (!kIsWeb) return false;
   final altGr = keyboard.logicalKeysPressed.contains(
@@ -143,7 +146,10 @@ bool _onKey(KeyEvent event) {
   final char = event.character;
   if (char == null ||
       char.isEmpty ||
-      char.runes.any((r) => r < 0x20 || r == 0x7f)) {
+      char.runes.any((r) => r < 0x20 || r == 0x7f) ||
+      // AltGr ne donne jamais une simple lettre : Ctrl+Alt+lettre (ou une touche
+      // Ctrl restée « collée ») est un raccourci, pas un caractère à écrire.
+      RegExp(r'^[A-Za-z]$').hasMatch(char)) {
     return false;
   }
   final editable = _focusedField();
