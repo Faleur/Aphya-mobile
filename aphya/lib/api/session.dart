@@ -40,6 +40,24 @@ class Session extends ChangeNotifier {
       _user = null;
       notifyListeners();
     };
+    this.api.onProfileLost = () => unawaited(switchProfile(null));
+  }
+
+  /// Profil famille actuellement géré (null = le titulaire du compte).
+  int? get profileId => api.profileId;
+
+  /// Passe sur le dossier d'un enfant ou d'un proche, ou revient au titulaire (null).
+  /// Tous les écrans (dossier, ordonnances, traitements, commandes…) suivent.
+  Future<void> switchProfile(int? id) async {
+    final previous = api.profileId;
+    await api.setProfile(id);
+    try {
+      _setUser(await api.get('me/'));
+    } on ApiException {
+      await api.setProfile(previous);
+      rethrow;
+    }
+    notifyListeners();
   }
 
   final ApiClient api;
@@ -134,7 +152,8 @@ class Session extends ChangeNotifier {
     final owner = _user?.id;
     final data = await api.get('patient/dossier/');
     final emergency = data['emergency'];
-    if (emergency is Map && owner != null) {
+    // Le Pass santé gardé hors ligne est celui du titulaire, pas d'un proche géré.
+    if (emergency is Map && owner != null && _user?.managed != true) {
       final pass = {
         'owner': owner,
         'saved_at': DateTime.now().toIso8601String(),

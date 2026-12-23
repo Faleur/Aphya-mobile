@@ -94,6 +94,7 @@ class ApiClient {
   static const _refreshKey = 'aphya.refresh';
   static const _userKey = 'aphya.user';
   static const _passKey = 'aphya.pass_sante';
+  static const _profileKey = 'aphya.profile';
 
   final http.Client _http;
   final TokenStore _store;
@@ -101,6 +102,25 @@ class ApiClient {
   String? _access;
   String? _refresh;
   Future<_Renewal>? _renewing;
+
+  /// Profil famille géré (enfant, proche) : envoyé dans l'en-tête X-Aphya-Profile.
+  /// Null = le titulaire du compte lui-même.
+  int? _profile;
+  int? get profileId => _profile;
+
+  /// Appelé quand le profil famille choisi n'existe plus (retiré, autre compte).
+  void Function()? onProfileLost;
+
+  Future<void> setProfile(int? id) async {
+    _profile = id;
+    try {
+      if (id == null) {
+        await _store.delete(_profileKey);
+      } else {
+        await _store.write(_profileKey, '$id');
+      }
+    } catch (_) {}
+  }
 
   /// Appelé quand la session ne peut plus être renouvelée.
   void Function()? onSessionExpired;
@@ -112,6 +132,7 @@ class ApiClient {
     try {
       _access = await _store.read(_accessKey);
       _refresh = await _store.read(_refreshKey);
+      _profile = int.tryParse(await _store.read(_profileKey) ?? '');
     } catch (_) {
       // Stockage illisible (téléphone restauré, clé perdue) : on repart de zéro.
       _access = _refresh = null;
@@ -132,6 +153,8 @@ class ApiClient {
     await _store.delete(_refreshKey);
     await _store.delete(_userKey);
     await _store.delete(_passKey);
+    await _store.delete(_profileKey);
+    _profile = null;
   }
 
   /// Dernier profil reçu, gardé chiffré pour ouvrir l'application hors ligne.
@@ -190,6 +213,7 @@ class ApiClient {
       'Accept': 'application/json',
       'X-Aphya-Device': await DeviceDescription.header(),
       if (_access != null) 'Authorization': 'Bearer $_access',
+      if (_profile != null) 'X-Aphya-Profile': '$_profile',
     };
     if (files != null) {
       final req = http.MultipartRequest(method, uri)
@@ -248,6 +272,25 @@ class ApiClient {
       throw ApiException(
         'Connexion impossible au serveur (${ApiConfig.baseUrl}). '
         'Vérifiez votre réseau.',
+      );
+    }
+
+    // Profil famille retiré entre-temps : on revient sur le titulaire, sans
+    // fermer la session.
+    if (res.statusCode == 401 &&
+        _profile != null &&
+        _decode(res)['code'] == 'profile_unavailable') {
+      await setProfile(null);
+      onProfileLost?.call();
+      return _send(
+        method,
+        path,
+        query: query,
+        body: body,
+        bodyOf: bodyOf,
+        fields: fields,
+        files: files,
+        retried: retried,
       );
     }
 

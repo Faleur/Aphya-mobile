@@ -97,7 +97,8 @@ class _GateState extends State<_Gate> {
       page = const LoginView(key: ValueKey('login'));
     } else {
       page = KeyedSubtree(
-        key: ValueKey('home-${user.role.code}-${user.isApproved}'),
+        // Changer de profil famille reconstruit tout l'espace (onglets, données).
+        key: ValueKey('home-${user.role.code}-${user.isApproved}-${user.id}'),
         child: switch (user.role) {
           UserRole.patient => const MainShell(),
           UserRole.doctor ||

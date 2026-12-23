@@ -59,7 +59,7 @@ class HealthView extends StatelessWidget {
             MenuGroup(
               title: 'Suivi',
               items: [
-                if (session.user?.isFemale ?? false)
+                if (session.user?.canTrackCycle ?? false)
                   MenuItem(
                     Icons.calendar_month_rounded,
                     'Mon cycle',

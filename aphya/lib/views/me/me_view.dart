@@ -16,6 +16,7 @@ import '../messages/messages_view.dart';
 import '../prescriptions/prescriptions_view.dart';
 import '../profile/notifications_view.dart';
 import '../profile/profile_view.dart';
+import '../family/family_view.dart';
 import 'devices_view.dart';
 import 'help_view.dart';
 import 'invite_view.dart';
@@ -66,6 +67,16 @@ class MeView extends StatelessWidget {
         MenuGroup(
           title: 'Raccourcis',
           items: [
+            MenuItem(
+              Icons.family_restroom_rounded,
+              'Ma famille',
+              subtitle: user.managed
+                  ? 'Revenir à mon profil ou changer de profil'
+                  : user.familyCount > 0
+                  ? '${user.familyCount} profil${user.familyCount > 1 ? 's' : ''} : enfants et proches'
+                  : 'Gérer le dossier d\'un enfant ou d\'un proche',
+              onTap: () => push(const FamilyView()),
+            ),
             MenuItem(
               Icons.notifications_rounded,
               'Notifications',

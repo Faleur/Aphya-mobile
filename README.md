@@ -129,6 +129,11 @@ s'adaptent au profil et aux réponses.
 Pour ouvrir un de ces profils : enlever `available: false` dans
 `lib/views/auth/register_view.dart` (et le retirer de `UNAVAILABLE_ROLES` côté serveur).
 
+**Profils famille** (`lib/views/family/`) : « Moi › Ma famille » ou l'icône de
+changement de profil sur l'accueil. Le patient ajoute un enfant ou un proche et
+passe sur son dossier ; tous les écrans suivent, car `ApiClient` envoie l'en-tête
+`X-Aphya-Profile`. Le bandeau « Revenir à moi » ramène au titulaire.
+
 ## 9. Sécurité
 
 - En version publiée (`--release`), l'application refuse toute adresse en

@@ -10,6 +10,7 @@ import '../../utils/app_theme.dart';
 import '../bot/bot_view.dart';
 import '../core/dossier_view.dart';
 import '../cycle/cycle_view.dart';
+import '../family/family_banner.dart';
 import '../find/find_view.dart';
 import '../orders/orders_view.dart';
 import '../prescriptions/prescriptions_view.dart';
@@ -36,7 +37,7 @@ class HomeView extends StatelessWidget {
         final prescriptions = listOf(data['prescriptions']);
         final orders = listOf(data['orders']);
         final dossier = data['dossier'] as Map<String, dynamic>;
-        final female = session.user?.isFemale ?? false;
+        final female = session.user?.canTrackCycle ?? false;
         final shortcuts = <(IconData, String, VoidCallback)>[
           (
             Icons.description_rounded,
@@ -76,6 +77,7 @@ class HomeView extends StatelessWidget {
         return PageList(
           top: 0,
           children: [
+            const FamilyBanner(),
             _Modules(modules: modules),
             const SizedBox(height: 16),
             _QuickSearch(onSearch: (q) => onOpenTab(1, query: q)),

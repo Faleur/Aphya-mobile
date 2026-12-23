@@ -14,6 +14,7 @@ import 'orders/cart_view.dart';
 import 'orders/orders_view.dart';
 import 'pharma/pharma_view.dart';
 import 'profile/notifications_view.dart';
+import 'family/family_view.dart';
 
 /// Espace patient, comme le menu mobile du site :
 /// Accueil, Chercher, Ma santé, Commandes, Moi (menus en bas) ;
@@ -127,9 +128,17 @@ class _MainShellState extends State<MainShell> {
         badges: {3: cart.count},
         children: [
           tab(
-            'Bonjour, ${user?.firstName ?? ''}',
+            user?.managed == true
+                ? 'Dossier de ${user?.firstName ?? ''}'
+                : 'Bonjour, ${user?.firstName ?? ''}',
             HomeView(onOpenTab: _open),
             actions: [
+              if (user != null && (user.managed || user.familyCount > 0))
+                TopIconButton(
+                  icon: Icons.switch_account_rounded,
+                  tooltip: 'Changer de profil',
+                  onPressed: () => _push(const FamilyView()),
+                ),
               TopIconButton(
                 icon: Icons.sos_rounded,
                 tooltip: 'Urgence',
