@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../api/api_client.dart';
 import '../../api/session.dart';
 import '../../components/page.dart';
 import '../../components/ui.dart';
+import '../../models/user_role.dart';
+import '../messages/chat_forms.dart';
+import '../messages/chat_view.dart';
 import '../pharma/pharmacy_shop_view.dart';
 import 'route_map_view.dart';
 import 'package:latlong2/latlong.dart';
@@ -257,7 +261,7 @@ class _FindViewState extends State<FindView> {
             else
               for (final p in shown) ...[
                 if (doctorsTab)
-                  _DoctorCard(p: p, distance: dist(p))
+                  _DoctorCard(p: p, distance: dist(p), onAdded: reload)
                 else
                   _ShopCard(p: p, distance: dist(p)),
                 const SizedBox(height: 10),
@@ -325,12 +329,67 @@ class _KindChip extends StatelessWidget {
   }
 }
 
-/// Fiche d'un médecin : spécialité, établissement, appel et itinéraire.
+/// Fiche d'un médecin : spécialité, établissement, message, appel et itinéraire.
 class _DoctorCard extends StatelessWidget {
-  const _DoctorCard({required this.p, this.distance});
+  const _DoctorCard({required this.p, required this.onAdded, this.distance});
 
   final Map<String, dynamic> p;
   final double? distance;
+
+  /// Médecin ajouté : la liste se recharge.
+  final VoidCallback onAdded;
+
+  void _write(BuildContext context) => Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => ChatView(contactId: p['id'] as int, name: '${p['name']}'),
+    ),
+  );
+
+  Future<void> _consult(BuildContext context) async {
+    final api = SessionScope.read(context).api;
+    final place = [
+      p['workplace'],
+      p['address'],
+    ].where((s) => '${s ?? ''}'.isNotEmpty).join(', ');
+    final sent = await consultationForm(
+      context,
+      (kind, body) => api.post('messages/${p['id']}/', {'kind': kind, ...body}),
+      doctor: '${p['name']}',
+      place: place.length > 200 ? place.substring(0, 200) : place,
+    );
+    if (sent != null && context.mounted) _write(context);
+  }
+
+  Future<void> _add(BuildContext context) async {
+    final api = SessionScope.read(context).api;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Ajouter ${p['name']} ?'),
+        content: const Text(
+          'Ce médecin pourra voir votre dossier médical et vous prescrire. Vous pouvez le retirer dans « Mes médecins ».',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Ajouter'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      final res = await api.post('patient/doctors/${p['id']}/', {});
+      if (context.mounted) showMessage(context, res['detail'] as String);
+      onAdded();
+    } on ApiException catch (e) {
+      if (context.mounted) showMessage(context, e.message);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -343,6 +402,7 @@ class _DoctorCard extends StatelessWidget {
     final workplace = '${p['workplace'] ?? ''}';
     final price = (p['price'] as num?) ?? 0;
     final located = MapPlace.hasPosition(p);
+    final patient = SessionScope.of(context).user?.role == UserRole.patient;
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -384,7 +444,7 @@ class _DoctorCard extends StatelessWidget {
               ),
             ],
           ),
-          if (distance != null || price > 0) ...[
+          if (distance != null || price.round() > 0) ...[
             const SizedBox(height: 10),
             Wrap(
               spacing: 14,
@@ -395,7 +455,7 @@ class _DoctorCard extends StatelessWidget {
                     'À ${formatDistance(distance!)}',
                     color: AppColors.primary,
                   ),
-                if (price > 0)
+                if (price.round() > 0)
                   StatusDot(
                     'Consultation : ${price.toStringAsFixed(0)} CDF',
                     color: AppColors.textSecondary,
@@ -403,40 +463,54 @@ class _DoctorCard extends StatelessWidget {
               ],
             ),
           ],
-          if (located || phone.isNotEmpty) ...[
+          if (patient || located || phone.isNotEmpty) ...[
             const SizedBox(height: 12),
+            if (patient) ...[
+              FilledButton.icon(
+                onPressed: () => _consult(context),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(44),
+                ),
+                icon: const Icon(Icons.edit_calendar_outlined, size: 18),
+                label: const Text('Consultation'),
+              ),
+              const SizedBox(height: 8),
+            ],
             Row(
               children: [
-                if (located)
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () =>
-                          openRoute(context, MapPlace.fromPharmacy(p)),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 42),
-                      ),
-                      icon: const Icon(Icons.directions_outlined, size: 18),
-                      label: const Text('Itinéraire'),
-                    ),
+                if (patient) ...[
+                  _labelled(
+                    Icons.chat_bubble_outline_rounded,
+                    'Écrire',
+                    () => _write(context),
                   ),
-                if (located && phone.isNotEmpty) const SizedBox(width: 8),
-                if (phone.isNotEmpty)
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () {
-                        SessionScope.read(context).api.record('call');
-                        launchUrl(
-                          Uri(scheme: 'tel', path: phone.replaceAll(' ', '')),
-                        );
-                      },
-
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 42),
-                      ),
-                      icon: const Icon(Icons.call_outlined, size: 18),
-                      label: const Text('Appeler'),
+                  const SizedBox(width: 8),
+                  if (p['mine'] == true)
+                    _labelled(Icons.check_rounded, 'Ajouté', null)
+                  else
+                    _labelled(
+                      Icons.person_add_alt_1_outlined,
+                      'Ajouter',
+                      () => _add(context),
                     ),
+                ],
+                if (phone.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  _action(Icons.call_outlined, 'Appeler', () {
+                    SessionScope.read(context).api.record('call');
+                    launchUrl(
+                      Uri(scheme: 'tel', path: phone.replaceAll(' ', '')),
+                    );
+                  }),
+                ],
+                if (located) ...[
+                  const SizedBox(width: 8),
+                  _action(
+                    Icons.directions_outlined,
+                    'Itinéraire',
+                    () => openRoute(context, MapPlace.fromPharmacy(p)),
                   ),
+                ],
               ],
             ),
           ],
@@ -444,6 +518,30 @@ class _DoctorCard extends StatelessWidget {
       ),
     );
   }
+
+  Widget _labelled(IconData icon, String label, VoidCallback? onPressed) =>
+      Expanded(
+        child: OutlinedButton.icon(
+          onPressed: onPressed,
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(0, 42),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+          ),
+          icon: Icon(icon, size: 18),
+          label: Text(label, maxLines: 1, softWrap: false),
+        ),
+      );
+
+  Widget _action(IconData icon, String label, VoidCallback onPressed) =>
+      IconButton.outlined(
+        tooltip: label,
+        onPressed: onPressed,
+        style: IconButton.styleFrom(
+          side: const BorderSide(color: AppColors.border),
+          minimumSize: const Size(42, 42),
+        ),
+        icon: Icon(icon, size: 20, color: AppColors.primary),
+      );
 }
 
 class _ShopCard extends StatelessWidget {

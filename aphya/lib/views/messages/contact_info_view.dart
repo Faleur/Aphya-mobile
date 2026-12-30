@@ -267,7 +267,7 @@ class _ContactInfoViewState extends State<ContactInfoView> {
                     ),
                   ),
               ]),
-              if (doctorView)
+              if (doctorView && '${d['dossier_url'] ?? ''}'.isNotEmpty)
                 _Group('Dossier', [
                   _Row(
                     Icons.folder_open_rounded,

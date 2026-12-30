@@ -316,6 +316,109 @@ Future<void> eventForm(
   );
 }
 
+/// Demande de consultation à un médecin : il accepte ou refuse dans la messagerie.
+/// Renvoie la réponse du serveur si la demande est partie.
+Future<Map<String, dynamic>?> consultationForm(
+  BuildContext context,
+  ChatSend send, {
+  required String doctor,
+  String place = '',
+}) {
+  final reason = TextEditingController();
+  final now = DateTime.now();
+  var day = DateTime(now.year, now.month, now.day + 1);
+  var time = const TimeOfDay(hour: 9, minute: 0);
+  var kind = 'consultation';
+  String two(int n) => n.toString().padLeft(2, '0');
+  return showChatSheet<Map<String, dynamic>>(
+    context,
+    title: 'Consultation',
+    action: 'Envoyer',
+    onAction: () {
+      if (reason.text.trim().isEmpty) {
+        throw SheetError('Écrivez le motif de la consultation.');
+      }
+      final video = kind == 'teleconsultation';
+      return _guard(
+        () => send('event', {
+          'data': {
+            'kind': kind,
+            'title': 'Demande de consultation',
+            'description': reason.text,
+            'start':
+                '${day.year}-${two(day.month)}-${two(day.day)}T${two(time.hour)}:${two(time.minute)}',
+            'place': video ? '' : place,
+            'video': video,
+            'reminder': 1440,
+          },
+        }),
+      );
+    },
+    builder: (ctx, setSheet) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Text(
+            doctor,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+          ),
+        ),
+        SheetSelect<String>('Où', kind, const [
+          ('consultation', 'Au cabinet'),
+          ('teleconsultation', 'En vidéo'),
+        ], (v) => setSheet(() => kind = v ?? kind)),
+        SheetField(
+          'Motif',
+          reason,
+          hint: 'Ex. : fièvre depuis deux jours',
+          lines: 3,
+          maxLength: 500,
+        ),
+        const SheetLabel('Date et heure'),
+        Row(
+          children: [
+            Expanded(
+              child: _PickBox(
+                '${two(day.day)}/${two(day.month)}/${day.year}',
+                Icons.calendar_today_rounded,
+                () async {
+                  final d = await showDatePicker(
+                    context: ctx,
+                    initialDate: day,
+                    firstDate: DateTime(now.year, now.month, now.day),
+                    lastDate: now.add(const Duration(days: 365)),
+                  );
+                  if (d != null) setSheet(() => day = d);
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _PickBox(
+                time.format(ctx),
+                Icons.schedule_rounded,
+                () async {
+                  final t = await showTimePicker(
+                    context: ctx,
+                    initialTime: time,
+                  );
+                  if (t != null) setSheet(() => time = t);
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        const Text(
+          "Le médecin accepte ou refuse. En cas d'urgence, appelez les secours.",
+          style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+        ),
+      ],
+    ),
+  );
+}
+
 class _PickBox extends StatelessWidget {
   const _PickBox(this.text, this.icon, this.onTap);
 
