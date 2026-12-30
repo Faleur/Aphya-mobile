@@ -291,6 +291,8 @@ class DynamicFormState extends State<DynamicForm> {
               minLines: f.kind == 'textarea' ? 3 : 1,
               maxLines: f.kind == 'textarea' ? 6 : 1,
               obscureText: f.kind == 'password',
+              autocorrect: f.kind != 'email',
+              enableSuggestions: f.kind != 'email',
               inputFormatters: const [AsciiDigitsFormatter()],
               keyboardType: switch (f.kind) {
                 'number' => const TextInputType.numberWithOptions(

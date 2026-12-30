@@ -25,6 +25,9 @@ dependencies:
   flutter_map: ^8.4.0
   latlong2: ^0.10.1
   flutter_svg: ^2.6.0
+  # Aphya Bot : dicter une question, écouter une réponse
+  speech_to_text: ^7.5.0
+  flutter_tts: ^4.2.5
 
 dev_dependencies:
   flutter_test:

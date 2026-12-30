@@ -351,13 +351,57 @@ class _PosViewState extends State<PosView> {
   final _cart = <int, int>{};
   String _q = '';
   Map<String, dynamic>? _receipt;
+  ApiClient? _api;
+  int? _owner;
+  Timer? _timer;
+
+  /// Produits à la caisse et vente en cours, gardée dans le compte.
+  Future<Map<String, dynamic>> _load(ApiClient api) async {
+    if (_timer?.isActive ?? false) await _saveCart();
+    final data = await api.get('pharmacy/pos/');
+    _api = api;
+    _owner = data['owner'] as int?;
+    _cart
+      ..clear()
+      ..addAll({
+        for (final l in listOf(data['cart']))
+          l['id'] as int: l['quantity'] as int,
+      });
+    return data;
+  }
+
+  void _setQuantity(int id, int quantity) {
+    setState(() => quantity > 0 ? _cart[id] = quantity : _cart.remove(id));
+    _timer?.cancel();
+    _timer = Timer(const Duration(milliseconds: 400), _saveCart);
+  }
+
+  Future<void> _saveCart() async {
+    _timer?.cancel();
+    try {
+      await _api?.post('pharmacy/pos/cart/', {
+        'owner': _owner,
+        'cart': [
+          for (final e in _cart.entries) {'id': e.key, 'quantity': e.value},
+        ],
+      });
+    } catch (_) {
+      // Hors ligne : renvoyé au prochain changement.
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_timer?.isActive ?? false) _saveCart();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final api = SessionScope.of(context).api;
     return ApiLoader(
       key: _loader,
-      load: () => api.get('pharmacy/pos/'),
+      load: () => _load(api),
       builder: (context, data, reload) {
         final items = listOf(data['items']);
         final byId = {for (final s in items) s['id'] as int: s};
@@ -446,12 +490,10 @@ class _PosViewState extends State<PosView> {
                       if ((_cart[s['id']] ?? 0) > 0) ...[
                         IconButton(
                           icon: const Icon(Icons.remove_circle_outline),
-                          onPressed: () => setState(() {
-                            final n = _cart[s['id'] as int]! - 1;
-                            n > 0
-                                ? _cart[s['id'] as int] = n
-                                : _cart.remove(s['id']);
-                          }),
+                          onPressed: () => _setQuantity(
+                            s['id'] as int,
+                            _cart[s['id'] as int]! - 1,
+                          ),
                         ),
                         Text(
                           '${_cart[s['id']]}',
@@ -466,9 +508,9 @@ class _PosViewState extends State<PosView> {
                         onPressed:
                             (_cart[s['id']] ?? 0) >= (s['quantity'] as int)
                             ? null
-                            : () => setState(
-                                () => _cart[s['id'] as int] =
-                                    (_cart[s['id']] ?? 0) + 1,
+                            : () => _setQuantity(
+                                s['id'] as int,
+                                (_cart[s['id']] ?? 0) + 1,
                               ),
                       ),
                     ],
@@ -486,6 +528,7 @@ class _PosViewState extends State<PosView> {
                   ),
                   submitLabel: 'Enregistrer la vente',
                   onSubmit: (p) async {
+                    _timer?.cancel(); // la vente vide le panier du compte
                     try {
                       final res = await api.post('pharmacy/pos/sale/', {
                         'cart': [

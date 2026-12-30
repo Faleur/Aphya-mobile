@@ -33,11 +33,49 @@ class LoginStep {
       kind == 'two_factor' ? 'Code de connexion' : 'Vérifiez votre e-mail';
 }
 
+/// Autre compte ouvert sur ce téléphone.
+class SavedAccount {
+  const SavedAccount({
+    required this.access,
+    required this.refresh,
+    required this.json,
+    this.connected = true,
+  });
+
+  factory SavedAccount.fromJson(Map<String, dynamic> j) => SavedAccount(
+    access: j['access'] as String,
+    refresh: j['refresh'] as String,
+    json: (j['user'] as Map).cast<String, dynamic>(),
+    connected: j['connected'] as bool? ?? true,
+  );
+
+  final String access;
+  final String refresh;
+
+  /// Fiche `me/` du compte, telle que reçue du serveur.
+  final Map<String, dynamic> json;
+
+  /// Faux : le serveur a refusé ses jetons, il faut s'y reconnecter.
+  final bool connected;
+
+  AppUser get user => AppUser.fromJson(json);
+  int get id => json['id'] as int;
+
+  Map<String, dynamic> toJson() => {
+    'access': access,
+    'refresh': refresh,
+    'user': json,
+    'connected': connected,
+  };
+}
+
 /// Utilisateur connecté, partagé par toute l'application.
 class Session extends ChangeNotifier {
   Session({ApiClient? api}) : api = api ?? ApiClient() {
     this.api.onSessionExpired = () {
       _user = null;
+      _owner = null;
+      _others = const [];
       notifyListeners();
     };
     this.api.onProfileLost = () => unawaited(switchProfile(null));
@@ -64,6 +102,15 @@ class Session extends ChangeNotifier {
   AppUser? _user;
   bool _restoring = true;
 
+  /// Titulaire du compte utilisé (différent de [user] sur le compte d'un enfant).
+  Map<String, dynamic>? _owner;
+  List<SavedAccount> _others = const [];
+
+  AppUser? get owner => _owner == null ? _user : AppUser.fromJson(_owner!);
+
+  /// Autres comptes ouverts sur ce téléphone.
+  List<SavedAccount> get others => _others;
+
   AppUser? get user => _user;
   bool get isRestoring => _restoring;
   bool get isLoggedIn => _user != null;
@@ -75,6 +122,7 @@ class Session extends ChangeNotifier {
     try {
       await api.loadTokens();
       if (api.hasSession) {
+        await _loadAccounts();
         try {
           _setUser(await api.get('me/'));
         } on ApiException catch (e) {
@@ -120,18 +168,99 @@ class Session extends ChangeNotifier {
     return (data['detail'] ?? 'Code renvoyé.') as String;
   }
 
-  /// Inscription patient : renvoie l'étape de vérification de l'e-mail.
-  Future<LoginStep> register(Map<String, dynamic> fields) async {
-    final data = await api.post('register/', fields);
-    return LoginStep.fromJson(data);
-  }
+  /// Inscription patient : renvoie l'étape de vérification de l'e-mail (LoginStep).
+  /// Pour un enfant, renvoie plutôt son code parent (`parent_code`).
+  Future<Map<String, dynamic>> register(Map<String, dynamic> fields) =>
+      api.post('register/', fields);
 
   Future<LoginStep?> _handle(Map<String, dynamic> data) async {
     if (data['step'] != null) return LoginStep.fromJson(data);
+    // Un compte était déjà ouvert : il reste dans la liste.
+    final id = (data['user'] as Map)['id'];
+    final kept = [
+      for (final a in [..._others, ?_currentAccount()])
+        if (a.id != id) a,
+    ];
+    await api.setProfile(null);
+    await _saveOthers(kept);
     await api.saveTokens(data['access'] as String, data['refresh'] as String);
     _setUser(data['user'] as Map<String, dynamic>);
     notifyListeners();
     return null;
+  }
+
+  // ---------------------------------------------------------------------
+  // Plusieurs comptes
+  // ---------------------------------------------------------------------
+  SavedAccount? _currentAccount() {
+    final access = api.accessToken, refresh = api.refreshToken, owner = _owner;
+    return access == null || refresh == null || owner == null
+        ? null
+        : SavedAccount(access: access, refresh: refresh, json: owner);
+  }
+
+  Future<void> _loadAccounts() async {
+    try {
+      final owner = await api.readOwner();
+      if (owner != null) _owner = jsonDecode(owner) as Map<String, dynamic>;
+      final raw = await api.readAccounts();
+      _others = [
+        for (final a in (raw == null ? const [] : jsonDecode(raw) as List))
+          SavedAccount.fromJson((a as Map).cast<String, dynamic>()),
+      ];
+    } catch (_) {
+      _others = const [];
+    }
+  }
+
+  Future<void> _saveOthers(List<SavedAccount> list) async {
+    _others = List.unmodifiable(list);
+    await api.writeAccounts(jsonEncode([for (final a in list) a.toJson()]));
+  }
+
+  /// Passe sur un autre compte de la liste, sans mot de passe. Renvoie faux si
+  /// le serveur l'a déconnecté : il faut alors s'y reconnecter.
+  Future<bool> switchAccount(SavedAccount account) async {
+    final current = _currentAccount();
+    final profile = api.profileId;
+    final rest = [
+      for (final a in _others)
+        if (a.id != account.id) a,
+    ];
+    final Map<String, dynamic> me;
+    try {
+      me = await api.tryTokens(account.access, account.refresh);
+    } on ApiException catch (e) {
+      // Ses jetons ont pu être renouvelés avant l'échec : on garde les derniers.
+      final kept = SavedAccount(
+        access: api.accessToken ?? account.access,
+        refresh: api.refreshToken ?? account.refresh,
+        json: account.json,
+        connected: !e.isUnauthorized,
+      );
+      if (current != null) {
+        await api.saveTokens(current.access, current.refresh);
+      }
+      await api.setProfile(profile);
+      await _saveOthers([...rest, kept]);
+      notifyListeners();
+      if (e.isUnauthorized) return false;
+      rethrow;
+    }
+    await _saveOthers([...rest, ?current]);
+    _setUser(me);
+    notifyListeners();
+    return true;
+  }
+
+  /// Déconnecte un autre compte de ce téléphone.
+  Future<void> forgetAccount(SavedAccount account) async {
+    await _saveOthers([
+      for (final a in _others)
+        if (a.id != account.id) a,
+    ]);
+    notifyListeners();
+    await api.closeOther(account.refresh);
   }
 
   /// Met à jour l'utilisateur (après activation du compte, par exemple).
@@ -143,6 +272,10 @@ class Session extends ChangeNotifier {
   void _setUser(Map<String, dynamic> json) {
     _user = AppUser.fromJson(json);
     api.cacheUser(jsonEncode(json)).catchError((_) {});
+    if (api.profileId == null) {
+      _owner = json;
+      api.writeOwner(jsonEncode(json)).catchError((_) {});
+    }
     if (_user!.role == UserRole.patient) unawaited(refreshPass());
   }
 
@@ -188,8 +321,13 @@ class Session extends ChangeNotifier {
     }
   }
 
+  /// Déconnecte tous les comptes ouverts sur ce téléphone.
   Future<void> logout() async {
     if (api.hasSession) {
+      await Future.wait([
+        for (final a in _others)
+          if (a.connected) api.closeOther(a.refresh),
+      ]);
       try {
         // Le serveur annule le jeton : il ne pourra plus servir, même volé.
         await api.logout();
@@ -199,6 +337,8 @@ class Session extends ChangeNotifier {
     }
     await api.clearTokens();
     _user = null;
+    _owner = null;
+    _others = const [];
     notifyListeners();
   }
 }

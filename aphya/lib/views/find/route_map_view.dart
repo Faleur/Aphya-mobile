@@ -8,6 +8,8 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../api/session.dart';
+
 import '../../components/ui.dart';
 import '../../utils/app_colors.dart';
 
@@ -731,9 +733,7 @@ class _Panel extends StatelessWidget {
                     )
                   : const Icon(Icons.my_location_rounded),
               label: Text(
-                locating
-                    ? 'Recherche de votre position…'
-                    : 'Activer ma position',
+                locating ? 'Recherche de votre position…' : 'Me localiser',
               ),
             )
           else
@@ -788,9 +788,12 @@ class _Panel extends StatelessWidget {
                 _SquareButton(
                   icon: Icons.call_rounded,
                   tooltip: 'Appeler',
-                  onTap: () => launchUrl(
-                    Uri(scheme: 'tel', path: place.phone.replaceAll(' ', '')),
-                  ),
+                  onTap: () {
+                    SessionScope.read(context).api.record('call');
+                    launchUrl(
+                      Uri(scheme: 'tel', path: place.phone.replaceAll(' ', '')),
+                    );
+                  },
                 ),
               ],
               if (onShop != null) ...[
@@ -1085,9 +1088,11 @@ class PharmaciesMap extends StatelessWidget {
 }
 
 /// Ouvre la carte de l'itinéraire vers une pharmacie (dans l'application).
-void openRoute(BuildContext context, MapPlace place, {VoidCallback? onShop}) =>
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => RouteMapView(destination: place, onShop: onShop),
-      ),
-    );
+void openRoute(BuildContext context, MapPlace place, {VoidCallback? onShop}) {
+  SessionScope.read(context).api.record('route');
+  Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => RouteMapView(destination: place, onShop: onShop),
+    ),
+  );
+}

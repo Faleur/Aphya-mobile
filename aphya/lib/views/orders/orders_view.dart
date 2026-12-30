@@ -109,6 +109,7 @@ class OrdersListState extends State<OrdersList> {
             .toList();
         return PageList(
           top: 0,
+          bottom: 96,
           children: [
             FilterPills<String>(
               options: const [
@@ -402,9 +403,7 @@ class _OrderDetailViewState extends State<OrderDetailView> {
                                     Icons.report_outlined,
                                     size: 17,
                                   ),
-                                  label: const Text(
-                                    'Signaler un produit périmé',
-                                  ),
+                                  label: const Text('Périmé ?'),
                                 ),
                               ),
                           ],
@@ -508,7 +507,7 @@ class _OrderDetailViewState extends State<OrderDetailView> {
                 FilledButton.icon(
                   onPressed: () => _pay(o, reload),
                   icon: const Icon(Icons.phone_android_rounded, size: 19),
-                  label: const Text('Payer maintenant par Mobile Money'),
+                  label: const Text('Payer'),
                 ),
               ],
               if (o['paid_at'] != '') ...[
@@ -538,7 +537,7 @@ class _OrderDetailViewState extends State<OrderDetailView> {
                   ),
                   onPressed: () => _cancel(context, reload),
                   icon: const Icon(Icons.close_rounded, size: 18),
-                  label: const Text('Annuler la réservation'),
+                  label: const Text('Annuler'),
                 ),
               ],
             ],

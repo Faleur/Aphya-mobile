@@ -440,9 +440,7 @@ class _ScheduleCard extends StatelessWidget {
                         : Icons.notifications_active_outlined,
                     size: 18,
                   ),
-                  label: Text(
-                    reminders ? 'Couper les rappels' : 'Activer les rappels',
-                  ),
+                  label: Text(reminders ? 'Couper' : 'Rappels'),
                 ),
               ),
               const SizedBox(width: 8),

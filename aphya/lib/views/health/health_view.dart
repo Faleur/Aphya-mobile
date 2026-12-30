@@ -29,6 +29,7 @@ class HealthView extends StatelessWidget {
         final due = listOf(data['due']).length;
         return PageList(
           top: 0,
+          bottom: 96,
           children: [
             MenuGroup(
               items: [
@@ -36,7 +37,19 @@ class HealthView extends StatelessWidget {
                   Icons.folder_shared_rounded,
                   'Aphya Core',
                   subtitle: 'Dossier médical · ${dossier['percent']} %',
-                  onTap: () => push(const DossierView(standalone: true)),
+                  onTap: () => push(
+                    const RecordOpen(
+                      'dossier',
+                      child: DossierView(standalone: true),
+                    ),
+                  ),
+                ),
+                MenuItem(
+                  Icons.smart_toy_rounded,
+                  'Aphya Bot',
+                  subtitle: 'Assistant santé',
+                  color: const Color(0xFF7C3AED),
+                  onTap: () => push(const BotView()),
                 ),
                 MenuItem(
                   Icons.description_rounded,
@@ -71,14 +84,8 @@ class HealthView extends StatelessWidget {
                   'Mes médecins',
                   subtitle: 'Discussions, appels, rendez-vous',
                   color: AppColors.success,
-                  onTap: () => push(const MessagesView()),
-                ),
-                MenuItem(
-                  Icons.smart_toy_rounded,
-                  'Aphya Bot',
-                  subtitle: 'Vérifier un médicament',
-                  color: const Color(0xFF7C3AED),
-                  onTap: () => push(const BotView(standalone: true)),
+                  onTap: () =>
+                      push(const RecordOpen('messages', child: MessagesView())),
                 ),
               ],
             ),

@@ -109,9 +109,7 @@ class _ProHomeViewState extends State<ProHomeView> {
                             ),
                           ),
                           icon: const Icon(Icons.badge_outlined),
-                          label: const Text(
-                            'Profil et disponibilité du service',
-                          ),
+                          label: const Text('Profil du service'),
                         ),
                       ],
                       SectionTitle(data['items_title'] as String),

@@ -150,7 +150,7 @@ class AdherenceMessageCard extends StatelessWidget {
                   ? FilledButton.icon(
                       onPressed: onReply,
                       icon: const Icon(Icons.reply_rounded, size: 18),
-                      label: const Text('Répondre au médecin'),
+                      label: const Text('Répondre'),
                     )
                   : OutlinedButton.icon(
                       onPressed: onReply,

@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import 'api_client.dart';
 
 /// Une ligne du panier : un produit d'une pharmacie (un lot en vente).
 class CartLine {
@@ -63,7 +66,8 @@ class CartLine {
 
 /// Panier du patient, comme sur le site : rangé par pharmacie,
 /// une réservation par pharmacie, au plus 20 boîtes par produit.
-/// Il reste sur le téléphone entre deux ouvertures de l'application.
+/// Il est gardé dans le compte (serveur), donc le même sur le site et sur un autre
+/// téléphone ; une copie locale sert sans réseau et part dès que possible.
 class Cart extends ChangeNotifier {
   Cart({FlutterSecureStorage? storage, this.persist = true})
     : _storage = storage ?? const FlutterSecureStorage();
@@ -80,6 +84,14 @@ class Cart extends ChangeNotifier {
   bool _loaded = false;
   bool _ownerKnown = false;
   int? _pendingOwner;
+
+  /// Relie le panier au compte ; null pour les profils sans panier.
+  ApiClient? api;
+
+  /// Changements pas encore enregistrés sur le serveur.
+  bool _dirty = false;
+  int _revision = 0;
+  Timer? _timer;
 
   /// Clé d'envoi de chaque commande en cours, par pharmacie. Elle reste la même
   /// tant que le contenu ne change pas : un nouvel essai après une coupure
@@ -119,6 +131,7 @@ class Cart extends ChangeNotifier {
           _lines
             ..clear()
             ..addAll(list.cast<Map<String, dynamic>>().map(CartLine.fromJson));
+          _dirty = data is Map && (data['dirty'] as bool? ?? _lines.isNotEmpty);
           _orderKeys.clear();
           final keys = data is Map ? data['order_keys'] : null;
           if (keys is Map) {
@@ -155,19 +168,76 @@ class Cart extends ChangeNotifier {
         _owner = null;
         _lines.clear();
         _orderKeys.clear();
-        _save();
+        _dirty = false;
+        _timer?.cancel();
+        _save(sync: false);
       }
+      _synced = null;
       return;
     }
     if (_owner != userId) {
       _owner = userId;
       _lines.clear();
       _orderKeys.clear();
-      _save();
+      _dirty = false;
+      _timer?.cancel();
+      _save(sync: false);
+    }
+    if (_synced != userId) {
+      _synced = userId;
+      unawaited(refresh());
     }
   }
 
-  void _save() {
+  /// Compte dont le panier a déjà été demandé au serveur.
+  int? _synced;
+
+  /// Envoie les changements en attente, puis reprend le panier du compte.
+  Future<void> refresh() async {
+    final api = this.api, owner = _owner;
+    if (api == null || owner == null) return;
+    if (_dirty) await _push();
+    if (_dirty || _owner != owner) return;
+    final revision = _revision;
+    try {
+      final data = await api.get('patient/cart/saved/');
+      if (_owner != owner || data['owner'] != owner || _revision != revision) {
+        return; // compte changé ou produit ajouté pendant l'attente
+      }
+      _lines
+        ..clear()
+        ..addAll([
+          for (final l in data['lines'] as List)
+            CartLine.fromJson((l as Map).cast<String, dynamic>()),
+        ]);
+      _save(sync: false);
+    } catch (_) {
+      // Hors ligne : la copie du téléphone suffit.
+    }
+  }
+
+  Future<void> _push() async {
+    _timer?.cancel();
+    final api = this.api, owner = _owner, revision = _revision;
+    if (api == null || owner == null) return;
+    try {
+      await api.post('patient/cart/saved/', {'owner': owner, ...payload()});
+      if (_owner == owner && _revision == revision) {
+        _dirty = false;
+        _save(sync: false);
+      }
+    } catch (_) {
+      // Hors ligne : renvoyé au prochain changement ou à la prochaine ouverture.
+    }
+  }
+
+  void _save({bool sync = true}) {
+    if (sync && _owner != null) {
+      _dirty = true;
+      _revision++;
+      _timer?.cancel();
+      if (api != null) _timer = Timer(const Duration(milliseconds: 400), _push);
+    }
     notifyListeners();
     if (persist) {
       _storage
@@ -175,6 +245,7 @@ class Cart extends ChangeNotifier {
             key: _key,
             value: jsonEncode({
               'owner': _owner,
+              'dirty': _dirty,
               'lines': _lines.map((l) => l.toJson()).toList(),
               'order_keys': {
                 for (final e in _orderKeys.entries)
@@ -282,7 +353,7 @@ class Cart extends ChangeNotifier {
         random.nextInt(256).toRadixString(16).padLeft(2, '0'),
     ].join();
     _orderKeys[pharmacyId] = (lines: lines, key: key);
-    _save();
+    _save(sync: false);
     return key;
   }
 }

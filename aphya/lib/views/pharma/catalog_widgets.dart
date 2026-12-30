@@ -288,7 +288,7 @@ class _AddedSheet extends StatelessWidget {
             FilledButton.icon(
               onPressed: () => Navigator.pop(context, _AfterBuy.pay),
               icon: const Icon(Icons.shopping_bag_rounded, size: 20),
-              label: Text('Payer maintenant · ${formatF(total)}'),
+              label: Text('Payer · ${formatF(total)}'),
             ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
@@ -298,7 +298,7 @@ class _AddedSheet extends StatelessWidget {
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, _AfterBuy.keepShopping),
-              child: const Text('Continuer mes achats'),
+              child: const Text('Continuer'),
             ),
           ],
         ),

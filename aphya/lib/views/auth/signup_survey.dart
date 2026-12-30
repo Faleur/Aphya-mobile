@@ -903,10 +903,14 @@ class BirthSlide extends StatefulWidget {
     required this.today,
     required this.onDone,
     this.error,
+    this.who = 'self',
   });
 
   final DateTime? initial;
   final DateTime today;
+
+  /// Pour qui est le compte : `self`, `child` ou `relative`.
+  final String who;
   final String? error;
   final ValueChanged<DateTime> onDone;
 
@@ -916,7 +920,8 @@ class BirthSlide extends StatefulWidget {
 
 class _BirthSlideState extends State<BirthSlide> {
   late DateTime _date =
-      widget.initial ?? DateTime(widget.today.year - 25, 1, 1);
+      widget.initial ??
+      DateTime(widget.today.year - (widget.who == 'child' ? 5 : 25), 1, 1);
 
   @override
   Widget build(BuildContext context) => Column(
@@ -925,13 +930,17 @@ class _BirthSlideState extends State<BirthSlide> {
         child: SlideLayout(
           children: [
             const SizedBox(height: 8),
-            const Reveal(
-              child: SlideTitle('Quelle est votre date de naissance ?'),
+            Reveal(
+              child: SlideTitle(
+                widget.who == 'self'
+                    ? 'Quelle est votre date de naissance ?'
+                    : 'Quelle est sa date de naissance ?',
+              ),
             ),
             const SizedBox(height: 10),
             const Reveal(
               delay: 80,
-              child: SlideText('Elle figure dans votre dossier Aphya Core.'),
+              child: SlideText('Elle figure dans le dossier Aphya Core.'),
             ),
             const SizedBox(height: 26),
             Reveal(

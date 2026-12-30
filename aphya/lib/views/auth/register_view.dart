@@ -14,6 +14,7 @@ import '../../components/period_calendar.dart';
 import '../../components/pressable.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
+import '../accounts/child_created_view.dart';
 import 'code_view.dart';
 import 'signup_survey.dart';
 import 'slide_kit.dart';
@@ -32,7 +33,10 @@ import '../../utils/altgr_input.dart';
 /// Sans réseau au moment de charger le questionnaire, l'inscription se fait
 /// quand même, sans les questions.
 class RegisterView extends StatefulWidget {
-  const RegisterView({super.key, this.today});
+  const RegisterView({super.key, this.today, this.accountFor});
+
+  /// Pour qui est ce compte (`child`, `relative`), si c'est déjà choisi.
+  final String? accountFor;
 
   /// Date du jour (tests).
   final DateTime? today;
@@ -77,7 +81,9 @@ class _RegisterViewState extends State<RegisterView> {
   };
   final _forms = <String, GlobalKey<FormState>>{};
 
-  final List<String> _history = ['welcome'];
+  late final List<String> _history = [
+    widget.accountFor == null ? 'welcome' : 'privacy',
+  ];
   bool _forward = true;
 
   // Confidentialité
@@ -85,13 +91,17 @@ class _RegisterViewState extends State<RegisterView> {
   bool _consentTerms = false;
 
   // Profil
-  bool? _proMode;
+  late bool? _proMode = widget.accountFor == null ? null : false;
   _Pro? _pro;
 
   // Patient
   String? _gender;
   DateTime? _birth;
-  final Map<String, dynamic> _answers = {};
+  late final Map<String, dynamic> _answers = {'for_self': ?widget.accountFor};
+
+  /// `self`, `child` (compte enfant, avec code parent) ou `relative`.
+  String? get _who => _answers['for_self'] as String?;
+  bool get _forChild => _who == 'child';
 
   // Questionnaires chargés (par rôle) ; absent = pas encore chargé.
   final Map<String, List<SurveySlide>> _surveys = {};
@@ -161,9 +171,9 @@ class _RegisterViewState extends State<RegisterView> {
   /// Parcours complet selon le profil et les réponses déjà données.
   List<_Step> get _flow {
     final steps = <_Step>[
-      const _Step('welcome'),
+      if (widget.accountFor == null) const _Step('welcome'),
       const _Step('privacy'),
-      const _Step('profile'),
+      if (widget.accountFor == null) const _Step('profile'),
     ];
     if (_proMode == true) {
       steps.add(const _Step('pro_role'));
@@ -183,14 +193,19 @@ class _RegisterViewState extends State<RegisterView> {
       (s) => s.id == 'hello' && s.type == 'info',
       orElse: () => _helloFallback,
     );
+    if (widget.accountFor == null) steps.add(const _Step('for_whom'));
     steps
       ..add(const _Step('first_name'))
-      ..add(const _Step('last_name'))
-      ..add(_Step('hello', hello))
+      ..add(const _Step('last_name'));
+    if (_who == null || _who == 'self') steps.add(_Step('hello', hello));
+    steps
       ..add(const _Step('gender'))
       ..add(const _Step('birth'));
     for (final (i, s) in survey.indexed) {
-      if (identical(s, hello)) continue;
+      // « Pour qui » est demandé au début ; « hello » est déjà placé.
+      if (identical(s, hello) || s.id == 'for_self' || s.id == 'hello') {
+        continue;
+      }
       if (surveyVisible(s, _answers, _gender)) {
         steps.add(_Step('survey:patient:$i', s));
       }
@@ -391,13 +406,21 @@ class _RegisterViewState extends State<RegisterView> {
     final navigator = Navigator.of(context);
     final name = _name;
     try {
-      final step = await SessionScope.read(context).register({
+      final data = await SessionScope.read(context).register({
+        'account_for': _who ?? 'self',
         for (final e in _c.entries) e.key: e.value.text.trim(),
         'phone': (_c['phone']! as PhoneController).international,
         'gender': _gender,
         'date_of_birth': isoDay(_birth!),
         'survey': _survey,
       });
+      if (data['parent_code'] != null) {
+        navigator.pushReplacement(
+          MaterialPageRoute(builder: (_) => ChildCreatedView(data: data)),
+        );
+        return;
+      }
+      final step = LoginStep.fromJson(data);
       navigator.pushReplacement(
         PageRouteBuilder(
           transitionDuration: const Duration(milliseconds: 450),
@@ -592,22 +615,31 @@ class _RegisterViewState extends State<RegisterView> {
       ),
       'privacy' => _privacy(),
       'profile' => _profile(),
+      'for_whom' => _forWhom(),
       'pro_role' => _proRole(),
       'pro_finish' => _proFinish(),
       'first_name' => _textSlide(
         'first_name',
-        title: "Comment souhaitez-vous qu'on vous appelle ?",
-        subtitle: 'Votre prénom, tel qu’il figure sur vos papiers.',
+        title: switch (_who) {
+          'child' => 'Quel est le prénom de votre enfant ?',
+          'relative' => 'Quel est le prénom de votre proche ?',
+          _ => "Comment souhaitez-vous qu'on vous appelle ?",
+        },
+        subtitle: _who == null || _who == 'self'
+            ? 'Votre prénom, tel qu’il figure sur vos papiers.'
+            : 'Tel qu’il figure sur ses papiers.',
         hint: 'Prénom',
         caps: TextCapitalization.words,
         autofill: const [AutofillHints.givenName],
       ),
       'last_name' => _textSlide(
         'last_name',
-        title: _name.isEmpty
+        title: _who == 'child' || _who == 'relative'
+            ? 'Et son nom de famille ?'
+            : _name.isEmpty
             ? 'Et votre nom de famille ?'
             : 'Et votre nom de famille, $_name ?',
-        subtitle: 'Il apparaît sur vos ordonnances et votre dossier.',
+        subtitle: 'Il apparaît sur les ordonnances et le dossier.',
         hint: 'Nom de famille',
         caps: TextCapitalization.words,
         autofill: const [AutofillHints.familyName],
@@ -616,6 +648,7 @@ class _RegisterViewState extends State<RegisterView> {
       'birth' => BirthSlide(
         initial: _birth,
         today: _today,
+        who: _who ?? 'self',
         error: _serverError('date_of_birth'),
         onDone: (d) {
           _birth = d;
@@ -625,8 +658,12 @@ class _RegisterViewState extends State<RegisterView> {
       'phone' => _phoneSlide(),
       'email' => _textSlide(
         'email',
-        title: 'Quelle est votre adresse e-mail ?',
-        subtitle: 'Nous y enverrons un code pour vérifier votre compte.',
+        title: _who == 'relative'
+            ? 'Quelle est son adresse e-mail ?'
+            : 'Quelle est votre adresse e-mail ?',
+        subtitle: _forChild
+            ? 'La vôtre, en tant que parent. Elle peut déjà servir à votre compte.'
+            : 'Nous y enverrons un code pour vérifier le compte.',
         hint: 'nom@exemple.cd',
         type: TextInputType.emailAddress,
         icon: Icons.alternate_email_rounded,
@@ -635,8 +672,10 @@ class _RegisterViewState extends State<RegisterView> {
       ),
       'city' => _textSlide(
         'city',
-        title: 'Dans quelle ville habitez-vous ?',
-        subtitle: 'Pour vous proposer les pharmacies et médecins proches.',
+        title: _who == 'child' || _who == 'relative'
+            ? 'Dans quelle ville habite cette personne ?'
+            : 'Dans quelle ville habitez-vous ?',
+        subtitle: 'Pour proposer les pharmacies et médecins proches.',
         hint: 'Kinshasa',
         icon: Icons.location_city_rounded,
         required: false,
@@ -777,6 +816,58 @@ class _RegisterViewState extends State<RegisterView> {
     ],
   );
 
+  Widget _forWhom() => SlideLayout(
+    children: [
+      const SizedBox(height: 8),
+      const Reveal(child: SlideTitle('Pour qui créez-vous ce compte ?')),
+      const SizedBox(height: 10),
+      const Reveal(
+        delay: 80,
+        child: SlideText(
+          'Pour un enfant, vous recevrez un code parent : il vous permettra '
+          'd’ouvrir son compte depuis le vôtre.',
+        ),
+      ),
+      const SizedBox(height: 28),
+      for (final (i, (value, icon, title, text)) in const [
+        ('self', Icons.person_rounded, 'Pour moi', 'Mon propre dossier.'),
+        (
+          'child',
+          Icons.child_care_rounded,
+          'Pour mon enfant',
+          'Moins de 18 ans.',
+        ),
+        (
+          'relative',
+          Icons.people_alt_rounded,
+          'Pour un proche',
+          'Un compte à son nom, avec son e-mail.',
+        ),
+      ].indexed) ...[
+        if (i > 0) const SizedBox(height: 14),
+        FadeInItem(
+          index: i,
+          child: _BigChoice(
+            art: '',
+            icon: icon,
+            title: title,
+            text: text,
+            selected: _who == value,
+            onTap: () {
+              setState(() => _answers['for_self'] = value);
+              Timer(
+                Duration(milliseconds: reduceMotion(context) ? 40 : 240),
+                () {
+                  if (mounted && _current == 'for_whom') _next();
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    ],
+  );
+
   void _pickProfile(bool pro) {
     setState(() {
       if (_proMode != pro) _answers.clear();
@@ -899,6 +990,8 @@ class _RegisterViewState extends State<RegisterView> {
             autofocus: true,
             inputFormatters: const [AsciiDigitsFormatter()],
             keyboardType: type,
+            autocorrect: type != TextInputType.emailAddress,
+            enableSuggestions: type != TextInputType.emailAddress,
             textCapitalization: caps,
             textInputAction: TextInputAction.next,
             autofillHints: autofill,
@@ -1016,12 +1109,18 @@ class _RegisterViewState extends State<RegisterView> {
     return SlideLayout(
       children: [
         const SizedBox(height: 8),
-        const Reveal(child: SlideTitle('Quel est votre sexe ?')),
+        Reveal(
+          child: SlideTitle(switch (_who) {
+            'child' => 'Votre enfant est…',
+            'relative' => 'Votre proche est…',
+            _ => 'Quel est votre sexe ?',
+          }),
+        ),
         const SizedBox(height: 10),
         const Reveal(
           delay: 80,
           child: SlideText(
-            'Votre suivi s’adapte : règles et grossesse, ou suivi général.',
+            'Le suivi s’adapte : règles et grossesse, ou suivi général.',
           ),
         ),
         const SizedBox(height: 30),
@@ -1030,9 +1129,19 @@ class _RegisterViewState extends State<RegisterView> {
           delay: 140,
           child: Row(
             children: [
-              card('F', 'Femme', Icons.female_rounded, AppColors.coral),
+              card(
+                'F',
+                _forChild ? 'Fille' : 'Femme',
+                Icons.female_rounded,
+                AppColors.coral,
+              ),
               const SizedBox(width: 14),
-              card('M', 'Homme', Icons.male_rounded, AppColors.primary),
+              card(
+                'M',
+                _forChild ? 'Garçon' : 'Homme',
+                Icons.male_rounded,
+                AppColors.primary,
+              ),
             ],
           ),
         ),
@@ -1053,11 +1162,23 @@ class _RegisterViewState extends State<RegisterView> {
       ],
       children: [
         const SizedBox(height: 8),
-        const Reveal(child: SlideTitle('Quel est votre numéro de téléphone ?')),
+        Reveal(
+          child: SlideTitle(
+            _who == 'relative'
+                ? 'Quel est son numéro de téléphone ?'
+                : 'Quel est votre numéro de téléphone ?',
+          ),
+        ),
         const SizedBox(height: 10),
-        const Reveal(
+        Reveal(
           delay: 80,
-          child: SlideText('Il vous servira à vous connecter à APHYA.'),
+          child: SlideText(switch (_who) {
+            'child' =>
+              'Le vôtre, en tant que parent : il sera le contact '
+                  'd’urgence de votre enfant.',
+            'relative' => 'Il lui servira à se connecter à APHYA.',
+            _ => 'Il vous servira à vous connecter à APHYA.',
+          }),
         ),
         const SizedBox(height: 28),
         _errorBox(),
@@ -1081,7 +1202,9 @@ class _RegisterViewState extends State<RegisterView> {
     child: SlideLayout(
       bottom: [
         SlideButton(
-          label: 'Créer mon compte',
+          label: _who == null || _who == 'self'
+              ? 'Créer mon compte'
+              : 'Créer son compte',
           busy: _busy,
           onPressed: () => _submitField('password'),
         ),
@@ -1092,7 +1215,7 @@ class _RegisterViewState extends State<RegisterView> {
         const SizedBox(height: 10),
         const Reveal(
           delay: 80,
-          child: SlideText('Il protège votre dossier et vos données de santé.'),
+          child: SlideText('Il protège le dossier et les données de santé.'),
         ),
         const SizedBox(height: 26),
         _errorBox(),
@@ -1416,7 +1539,18 @@ class _BigChoice extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Illustration(art, size: 76, fallback: icon),
+            if (art.isEmpty)
+              Container(
+                width: 56,
+                height: 56,
+                decoration: const BoxDecoration(
+                  color: AppColors.primarySoft,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: AppColors.primary, size: 28),
+              )
+            else
+              Illustration(art, size: 76, fallback: icon),
             const SizedBox(width: 16),
             Expanded(
               child: Column(

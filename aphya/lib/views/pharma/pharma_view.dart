@@ -150,6 +150,7 @@ class _PharmaViewState extends State<PharmaView> {
       child: PageList(
         controller: _scroll,
         top: 6,
+        bottom: 96,
         children: [
           _SearchBar(
             controller: _search,
@@ -562,7 +563,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(50),
                   ),
-                  child: const Text('Voir les résultats'),
+                  child: const Text('Voir'),
                 ),
               ),
             ],

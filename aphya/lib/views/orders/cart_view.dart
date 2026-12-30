@@ -53,6 +53,8 @@ class _CartViewState extends State<CartView> {
 
   Future<void> _check() async {
     final cart = CartScope.read(context);
+    await cart.refresh(); // produits ajoutés sur le site
+    if (!mounted) return;
     if (cart.isEmpty) {
       setState(() => _checking = false);
       return;

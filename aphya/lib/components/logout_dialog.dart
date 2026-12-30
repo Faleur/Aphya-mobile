@@ -25,8 +25,10 @@ Future<bool> confirmLogout(BuildContext context) async {
         ),
       ),
       title: const Text('Déconnexion'),
-      content: const Text(
-        'Êtes-vous sûr de vouloir quitter votre session actuelle ?',
+      content: Text(
+        session.others.isEmpty
+            ? 'Êtes-vous sûr de vouloir quitter votre session actuelle ?'
+            : 'Tous les comptes ouverts sur ce téléphone seront déconnectés.',
         textAlign: TextAlign.center,
       ),
       actionsAlignment: MainAxisAlignment.center,

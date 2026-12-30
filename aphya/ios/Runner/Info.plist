@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>APHYA utilise le micro quand vous dictez une question à Aphya Bot.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>APHYA transforme votre voix en texte quand vous dictez une question à Aphya Bot.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>APHYA utilise l'appareil photo pour envoyer une photo à votre médecin.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

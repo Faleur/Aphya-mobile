@@ -69,7 +69,7 @@ class EmergencyProfileView extends StatelessWidget {
                 if (ok == true) reload();
               },
               icon: const Icon(Icons.edit_outlined),
-              label: const Text('Modifier le profil du service'),
+              label: const Text('Modifier'),
             ),
           ],
         ),

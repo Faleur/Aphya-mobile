@@ -14,10 +14,11 @@ class AppUser {
     this.gender = '',
     this.twoFactor = false,
     this.managed = false,
+    this.isChild = false,
+    this.username = '',
     this.relationshipLabel = '',
     this.managerName = '',
     this.familyCount = 0,
-    this.familyPending,
     this.age,
   });
 
@@ -34,13 +35,12 @@ class AppUser {
     gender: (j['gender'] ?? '') as String,
     twoFactor: (j['two_factor'] ?? false) as bool,
     managed: (j['managed'] ?? false) as bool,
+    isChild: (j['is_child'] ?? false) as bool,
+    username: (j['username'] ?? '') as String,
     relationshipLabel: (j['relationship_label'] ?? '') as String,
     managerName: (j['manager_name'] ?? '') as String,
     familyCount: (j['family_count'] as num?)?.toInt() ?? 0,
     age: (j['age'] as num?)?.toInt(),
-    familyPending: j['family_pending'] is Map
-        ? (j['family_pending'] as Map).cast<String, dynamic>()
-        : null,
   );
 
   final int id;
@@ -55,16 +55,17 @@ class AppUser {
   final String gender;
   final bool twoFactor;
 
-  /// Profil famille (enfant, proche) géré depuis le compte de [managerName].
+  /// Compte enfant ouvert depuis celui du parent, [managerName].
   final bool managed;
+
+  /// Compte enfant (créé à l'inscription, avec un code parent).
+  final bool isChild;
+  final String username;
   final String relationshipLabel;
   final String managerName;
 
-  /// Nombre de profils famille du titulaire (0 pour un profil géré).
+  /// Nombre de comptes enfants du titulaire (0 pour un compte enfant).
   final int familyCount;
-
-  /// Inscription faite « pour mon enfant / un proche » sans profil encore créé.
-  final Map<String, dynamic>? familyPending;
 
   /// Âge en années (null si la date de naissance n'est pas renseignée).
   final int? age;

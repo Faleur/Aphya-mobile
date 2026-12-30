@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
@@ -25,10 +26,14 @@ void main() {
 class AphyaApp extends StatelessWidget {
   AphyaApp({super.key, required this.session, Cart? cart})
     : cart = cart ?? (Cart()..load()) {
-    // Le panier suit le compte connecté : effacé à la déconnexion ou si un
-    // autre compte se connecte sur le même téléphone.
+    // Le panier suit le compte connecté : retiré du téléphone à la déconnexion,
+    // il reste enregistré dans le compte.
     void follow() {
-      if (!session.isRestoring) this.cart.bindOwner(session.user?.id);
+      if (session.isRestoring) return;
+      final user = session.user;
+      this.cart
+        ..api = user?.role == UserRole.patient ? session.api : null
+        ..bindOwner(user?.id);
     }
 
     session.addListener(follow);
@@ -54,9 +59,14 @@ class AphyaApp extends StatelessWidget {
           locale: const Locale('fr'),
           supportedLocales: const [Locale('fr')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          builder: (context, child) => ResponsiveBreakpoints.builder(
-            breakpoints: AppResponsive.breakpoints,
-            child: child!,
+          // Barre d'état sombre par défaut : la connexion la met en blanc, et elle
+          // le restait en revenant à l'accueil après l'ajout d'un compte.
+          builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle.dark,
+            child: ResponsiveBreakpoints.builder(
+              breakpoints: AppResponsive.breakpoints,
+              child: child!,
+            ),
           ),
           home: const _Gate(),
         ),
@@ -97,7 +107,7 @@ class _GateState extends State<_Gate> {
       page = const LoginView(key: ValueKey('login'));
     } else {
       page = KeyedSubtree(
-        // Changer de profil famille reconstruit tout l'espace (onglets, données).
+        // Changer de compte reconstruit tout l'espace (onglets, données).
         key: ValueKey('home-${user.role.code}-${user.isApproved}-${user.id}'),
         child: switch (user.role) {
           UserRole.patient => const MainShell(),

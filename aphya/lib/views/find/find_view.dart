@@ -215,9 +215,7 @@ class _FindViewState extends State<FindView> {
                         size: 18,
                       ),
                 label: Text(
-                  me == null
-                      ? 'Me localiser pour voir les plus proches'
-                      : 'Triées de la plus proche à la plus éloignée',
+                  me == null ? 'Me localiser' : 'Les plus proches d’abord',
                 ),
               ),
             ),
@@ -425,9 +423,13 @@ class _DoctorCard extends StatelessWidget {
                 if (phone.isNotEmpty)
                   Expanded(
                     child: FilledButton.icon(
-                      onPressed: () => launchUrl(
-                        Uri(scheme: 'tel', path: phone.replaceAll(' ', '')),
-                      ),
+                      onPressed: () {
+                        SessionScope.read(context).api.record('call');
+                        launchUrl(
+                          Uri(scheme: 'tel', path: phone.replaceAll(' ', '')),
+                        );
+                      },
+
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(0, 42),
                       ),
@@ -541,27 +543,41 @@ class _ShopCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: FilledButton.icon(
-                  onPressed: () => _openShop(context),
-                  style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
-                  icon: const Icon(Icons.storefront_rounded, size: 18),
-                  label: const Text('Voir la boutique'),
+                child: Tooltip(
+                  message: 'Voir la boutique',
+                  child: FilledButton(
+                    onPressed: () => _openShop(context),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 42),
+                    ),
+                    child: const Icon(
+                      Icons.visibility_rounded,
+                      size: 21,
+                      semanticLabel: 'Voir la boutique',
+                    ),
+                  ),
                 ),
               ),
               if (lat != null && lon != null) ...[
                 const SizedBox(width: 8),
                 Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => openRoute(
-                      context,
-                      MapPlace.fromPharmacy(p),
-                      onShop: () => _openShop(context),
+                  child: Tooltip(
+                    message: 'Itinéraire',
+                    child: OutlinedButton(
+                      onPressed: () => openRoute(
+                        context,
+                        MapPlace.fromPharmacy(p),
+                        onShop: () => _openShop(context),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 42),
+                      ),
+                      child: const Icon(
+                        Icons.directions_outlined,
+                        size: 21,
+                        semanticLabel: 'Itinéraire',
+                      ),
                     ),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 42),
-                    ),
-                    icon: const Icon(Icons.directions_outlined, size: 18),
-                    label: const Text('Itinéraire'),
                   ),
                 ),
               ],
@@ -569,9 +585,13 @@ class _ShopCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 IconButton.outlined(
                   tooltip: 'Appeler',
-                  onPressed: () => launchUrl(
-                    Uri(scheme: 'tel', path: phone.replaceAll(' ', '')),
-                  ),
+                  onPressed: () {
+                    SessionScope.read(context).api.record('call');
+                    launchUrl(
+                      Uri(scheme: 'tel', path: phone.replaceAll(' ', '')),
+                    );
+                  },
+
                   style: IconButton.styleFrom(
                     side: const BorderSide(color: AppColors.border),
                     minimumSize: const Size(42, 42),

@@ -42,6 +42,10 @@ class _SosSheetState extends State<_SosSheet> {
   void initState() {
     super.initState();
     _load();
+    // Gardé dans le compte ; l'urgence n'attend jamais cette réponse.
+    SessionScope.read(
+      context,
+    ).api.post('patient/sos/').then((_) {}, onError: (_) {});
   }
 
   Future<void> _load() async {
@@ -160,7 +164,10 @@ class _SosSheetState extends State<_SosSheet> {
             const SizedBox(height: 18),
             if (phone != null)
               FilledButton.icon(
-                onPressed: () => launchUrl(Uri(scheme: 'tel', path: phone)),
+                onPressed: () {
+                  SessionScope.read(context).api.record('call');
+                  launchUrl(Uri(scheme: 'tel', path: phone));
+                },
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.danger,
                   minimumSize: const Size.fromHeight(50),
@@ -179,13 +186,13 @@ class _SosSheetState extends State<_SosSheet> {
                   minimumSize: const Size.fromHeight(50),
                 ),
                 icon: const Icon(Icons.add_call),
-                label: const Text('Ajouter le numéro à appeler'),
+                label: const Text('Ajouter le numéro'),
               ),
             const SizedBox(height: 8),
             TextButton.icon(
               onPressed: _edit,
               icon: const Icon(Icons.edit_rounded, size: 18),
-              label: const Text('Modifier mon Pass santé'),
+              label: const Text('Modifier'),
             ),
           ],
         ),

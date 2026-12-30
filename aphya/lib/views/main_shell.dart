@@ -5,8 +5,7 @@ import '../api/session.dart';
 import '../components/app_nav.dart';
 import '../components/page.dart';
 import '../components/pro_shell.dart';
-import '../components/sos_sheet.dart';
-import '../utils/app_colors.dart';
+import 'bot/bot_view.dart';
 import 'health/health_view.dart';
 import 'home/home_view.dart';
 import 'me/me_view.dart';
@@ -14,7 +13,6 @@ import 'orders/cart_view.dart';
 import 'orders/orders_view.dart';
 import 'pharma/pharma_view.dart';
 import 'profile/notifications_view.dart';
-import 'family/family_view.dart';
 
 /// Espace patient, comme le menu mobile du site :
 /// Accueil, Chercher, Ma santé, Commandes, Moi (menus en bas) ;
@@ -63,6 +61,7 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
+    SessionScope.read(context).api.record('app_open');
     MainShell._requested.addListener(_onRequest);
   }
 
@@ -124,30 +123,19 @@ class _MainShellState extends State<MainShell> {
       child: AdaptiveShell(
         items: _tabs,
         index: _index,
-        onChanged: _select,
+        onChanged: (i) {
+          SessionScope.read(context).api.record('tab', _tabs[i].label);
+          _select(i);
+        },
+        floating: BotButton(onPressed: () => _push(const BotView())),
         badges: {3: cart.count},
         children: [
           tab(
             user?.managed == true
-                ? 'Dossier de ${user?.firstName ?? ''}'
+                ? 'Compte de ${user?.firstName ?? ''}'
                 : 'Bonjour, ${user?.firstName ?? ''}',
             HomeView(onOpenTab: _open),
-            actions: [
-              if (user != null && (user.managed || user.familyCount > 0))
-                TopIconButton(
-                  icon: Icons.switch_account_rounded,
-                  tooltip: 'Changer de profil',
-                  onPressed: () => _push(const FamilyView()),
-                ),
-              TopIconButton(
-                icon: Icons.sos_rounded,
-                tooltip: 'Urgence',
-                color: AppColors.danger,
-                onPressed: () => showSosSheet(context),
-              ),
-              cartButton,
-              bell,
-            ],
+            actions: [cartButton, bell],
           ),
           tab('Chercher', PharmaView(query: _query), actions: [cartButton]),
           tab('Ma santé', const HealthView(), actions: [bell]),

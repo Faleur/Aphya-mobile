@@ -110,7 +110,7 @@ class _DevicesViewState extends State<DevicesView> {
                       minimumSize: const Size.fromHeight(50),
                     ),
                     icon: const Icon(Icons.phonelink_erase_rounded),
-                    label: const Text('Déconnecter tous les autres appareils'),
+                    label: const Text('Déconnecter les autres'),
                   ),
                 ],
               ],

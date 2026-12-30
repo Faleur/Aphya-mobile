@@ -91,11 +91,7 @@ class _MessagesViewState extends State<MessagesView> {
                   }
                 },
                 icon: const Icon(Icons.person_add_alt_1_rounded, size: 19),
-                label: Text(
-                  doctor
-                      ? 'Ajouter un patient'
-                      : 'Ajouter / gérer mes médecins',
-                ),
+                label: Text(doctor ? 'Ajouter' : 'Mes médecins'),
               ),
             ),
             if (items.isEmpty)

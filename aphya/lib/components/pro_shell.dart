@@ -6,6 +6,8 @@ import '../api/session.dart';
 import '../models/user_role.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_theme.dart';
+import '../views/accounts/accounts_view.dart';
+import '../views/bot/bot_view.dart';
 import '../views/me/devices_view.dart';
 import '../views/me/help_view.dart';
 import '../views/me/invite_view.dart';
@@ -14,6 +16,7 @@ import '../views/profile/notifications_view.dart';
 import '../views/profile/profile_view.dart';
 import 'page.dart';
 import 'app_nav.dart';
+import 'sos_sheet.dart';
 
 typedef ShellTab = ({
   IconData icon,
@@ -24,9 +27,12 @@ typedef ShellTab = ({
 
 /// Barre d'onglets commune aux espaces professionnels (médecin, pharmacie).
 class ProShell extends StatefulWidget {
-  const ProShell({super.key, required this.tabs});
+  const ProShell({super.key, required this.tabs, this.raised = const {}});
 
   final List<ShellTab> tabs;
+
+  /// Onglets qui ont déjà un bouton en bas à droite : celui d'Aphya Bot passe au-dessus.
+  final Set<int> raised;
 
   @override
   State<ProShell> createState() => _ProShellState();
@@ -34,6 +40,21 @@ class ProShell extends StatefulWidget {
 
 class _ProShellState extends State<ProShell> {
   int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    SessionScope.read(context).api.record('app_open');
+  }
+
+  /// Aphya Bot peut demander un onglet (« Commandes », « Patients »…).
+  Future<void> _openBot() async {
+    final label = await Navigator.of(
+      context,
+    ).push<Object?>(MaterialPageRoute(builder: (_) => const BotView()));
+    final i = widget.tabs.indexWhere((t) => t.label == label);
+    if (mounted && i >= 0) setState(() => _index = i);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +69,16 @@ class _ProShellState extends State<ProShell> {
             (icon: t.icon, selected: t.selected, label: t.label),
         ],
         index: _index,
-        onChanged: (i) => setState(() => _index = i),
+        onChanged: (i) {
+          SessionScope.read(context).api.record('tab', widget.tabs[i].label);
+          setState(() => _index = i);
+        },
+        floating: Padding(
+          padding: EdgeInsets.only(
+            bottom: widget.raised.contains(_index) ? 68 : 0,
+          ),
+          child: BotButton(onPressed: _openBot),
+        ),
         children: [for (final t in widget.tabs) t.page],
       ),
     );
@@ -143,7 +173,15 @@ class AccountMenu extends StatelessWidget {
     final role = session.user?.role;
     void push(Widget page) =>
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+    // En rouge dans le menu : urgence et déconnexion.
+    const red = {'Urgence SOS', 'Se déconnecter'};
     final entries = <MenuEntry>[
+      if (role == UserRole.patient)
+        (
+          icon: Icons.sos_rounded,
+          label: 'Urgence SOS',
+          onTap: () => showSosSheet(context),
+        ),
       ...extra,
       (
         icon: Icons.notifications_none_rounded,
@@ -154,12 +192,18 @@ class AccountMenu extends StatelessWidget {
         (
           icon: Icons.forum_outlined,
           label: role == UserRole.patient ? 'Mes médecins' : 'Mes patients',
-          onTap: () => push(const MessagesView()),
+          onTap: () =>
+              push(const RecordOpen('messages', child: MessagesView())),
         ),
       (
         icon: Icons.person_outline_rounded,
         label: 'Mon profil',
         onTap: () => push(const ProfileView()),
+      ),
+      (
+        icon: Icons.switch_account_rounded,
+        label: 'Se connecter à un autre compte',
+        onTap: () => push(const AccountsView()),
       ),
       (
         icon: Icons.devices_rounded,
@@ -200,9 +244,7 @@ class AccountMenu extends StatelessWidget {
                     e.label,
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: e.label == 'Se déconnecter'
-                          ? AppColors.danger
-                          : null,
+                      color: red.contains(e.label) ? AppColors.danger : null,
                     ),
                   ),
                 ),
@@ -210,7 +252,7 @@ class AccountMenu extends StatelessWidget {
                 Icon(
                   e.icon,
                   size: 20,
-                  color: e.label == 'Se déconnecter'
+                  color: red.contains(e.label)
                       ? AppColors.danger
                       : AppColors.textBody,
                 ),

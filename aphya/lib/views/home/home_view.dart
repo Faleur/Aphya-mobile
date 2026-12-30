@@ -10,7 +10,7 @@ import '../../utils/app_theme.dart';
 import '../bot/bot_view.dart';
 import '../core/dossier_view.dart';
 import '../cycle/cycle_view.dart';
-import '../family/family_banner.dart';
+import '../accounts/account_banner.dart';
 import '../find/find_view.dart';
 import '../orders/orders_view.dart';
 import '../prescriptions/prescriptions_view.dart';
@@ -57,27 +57,38 @@ class HomeView extends StatelessWidget {
             ),
         ];
         final modules = <_Module>[
-          _Module(Icons.folder_shared_rounded, 'Core', const [
-            Color(0xFF2563EB),
-            Color(0xFF1E3A8A),
-          ], () => _push(context, const DossierView(standalone: true))),
+          _Module(
+            Icons.folder_shared_rounded,
+            'Core',
+            const [Color(0xFF2563EB), Color(0xFF1E3A8A)],
+            () => _push(
+              context,
+              const RecordOpen('dossier', child: DossierView(standalone: true)),
+            ),
+          ),
           _Module(Icons.medication_rounded, 'Pharma', const [
             Color(0xFF0EA5E9),
             Color(0xFF2563EB),
           ], () => onOpenTab(1)),
-          _Module(Icons.near_me_rounded, 'Find', const [
-            Color(0xFF38BDF8),
-            Color(0xFF1D4ED8),
-          ], () => _push(context, const FindView(standalone: true))),
+          _Module(
+            Icons.near_me_rounded,
+            'Find',
+            const [Color(0xFF38BDF8), Color(0xFF1D4ED8)],
+            () => _push(
+              context,
+              const RecordOpen('find', child: FindView(standalone: true)),
+            ),
+          ),
           _Module(Icons.smart_toy_rounded, 'Bot', const [
             Color(0xFF6366F1),
             Color(0xFF1E3A8A),
-          ], () => _push(context, const BotView(standalone: true))),
+          ], () => _push(context, const BotView())),
         ];
         return PageList(
           top: 0,
+          bottom: 96,
           children: [
-            const FamilyBanner(),
+            const AccountBanner(),
             _Modules(modules: modules),
             const SizedBox(height: 16),
             _QuickSearch(onSearch: (q) => onOpenTab(1, query: q)),
@@ -134,7 +145,13 @@ class HomeView extends StatelessWidget {
             const SizedBox(height: 18),
             _PassCard(
               dossier: dossier,
-              onOpen: () => _push(context, const DossierView(standalone: true)),
+              onOpen: () => _push(
+                context,
+                const RecordOpen(
+                  'dossier',
+                  child: DossierView(standalone: true),
+                ),
+              ),
             ),
           ],
         );

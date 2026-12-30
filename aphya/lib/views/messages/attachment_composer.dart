@@ -61,10 +61,12 @@ Future<List<PickedAttachment>> pickPhotos({required bool camera}) async {
   return out;
 }
 
-Future<List<PickedAttachment>> pickDocuments() async {
+Future<List<PickedAttachment>> pickDocuments({
+  List<String> extensions = documentExtensions,
+}) async {
   final files = await FilePicker.pickFiles(
     type: FileType.custom,
-    allowedExtensions: documentExtensions,
+    allowedExtensions: extensions,
   );
   final out = <PickedAttachment>[];
   for (final f in files) {

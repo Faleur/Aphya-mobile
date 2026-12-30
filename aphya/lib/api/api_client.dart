@@ -95,6 +95,8 @@ class ApiClient {
   static const _userKey = 'aphya.user';
   static const _passKey = 'aphya.pass_sante';
   static const _profileKey = 'aphya.profile';
+  static const _ownerKey = 'aphya.owner';
+  static const _accountsKey = 'aphya.accounts';
 
   final http.Client _http;
   final TokenStore _store;
@@ -154,7 +156,82 @@ class ApiClient {
     await _store.delete(_userKey);
     await _store.delete(_passKey);
     await _store.delete(_profileKey);
+    await _store.delete(_ownerKey);
+    await _store.delete(_accountsKey);
     _profile = null;
+  }
+
+  // Plusieurs comptes sur le même téléphone (« Se connecter à un autre compte ») :
+  // les jetons du compte utilisé restent à leur place, ceux des autres sont gardés
+  // à côté, dans le même stockage chiffré (voir Session).
+  String? get accessToken => _access;
+
+  Future<String?> readOwner() async {
+    try {
+      return await _store.read(_ownerKey);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> writeOwner(String json) => _store.write(_ownerKey, json);
+
+  Future<String?> readAccounts() async {
+    try {
+      return await _store.read(_accountsKey);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> writeAccounts(String json) => _store.write(_accountsKey, json);
+
+  /// Essai d'un autre compte : un jeton refusé ne doit pas fermer toute la session.
+  bool _trying = false;
+
+  /// Utilise les jetons d'un autre compte et renvoie sa fiche (`me/`). En cas
+  /// d'échec, l'erreur remonte ; à l'appelant de remettre les jetons précédents.
+  Future<Map<String, dynamic>> tryTokens(String access, String refresh) async {
+    await _renewing; // un renouvellement en cours écrirait sur le mauvais compte
+    _trying = true;
+    try {
+      await setProfile(null);
+      await saveTokens(access, refresh);
+      return await get('me/');
+    } finally {
+      _trying = false;
+    }
+  }
+
+  /// Ferme sur le serveur la session d'un compte qui n'est pas celui utilisé.
+  Future<void> closeOther(String refresh) async {
+    Future<http.Response> send(
+      String path,
+      Map<String, String> headers,
+      String token,
+    ) => _http
+        .post(
+          ApiConfig.uri(path),
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            ...headers,
+          },
+          body: jsonEncode({'refresh': token}),
+        )
+        .timeout(timeout);
+    try {
+      final device = {'X-Aphya-Device': await DeviceDescription.header()};
+      final renewed = await send('token/refresh/', device, refresh);
+      if (renewed.statusCode != 200) return; // déjà fermée
+      final data = _decode(renewed);
+      await send('logout/', {
+        ...device,
+        'Authorization': 'Bearer ${data['access']}',
+      }, (data['refresh'] as String?) ?? refresh);
+    } catch (_) {
+      // Hors ligne : les jetons sont tout de même effacés du téléphone.
+    }
   }
 
   /// Dernier profil reçu, gardé chiffré pour ouvrir l'application hors ligne.
@@ -190,6 +267,17 @@ class ApiClient {
     Map<String, dynamic>? body,
   ]) => _send('POST', path, body: body);
 
+  /// Enregistre une action qui ne passe pas par le serveur (onglet, appel,
+  /// itinéraire…). L'utilisateur n'attend jamais la réponse.
+  /// [target] : nom de l'onglet choisi.
+  void record(String name, [String target = '']) {
+    if (!hasSession) return;
+    post('action/', {
+      'name': name,
+      'target': target,
+    }).then((_) {}, onError: (_) {});
+  }
+
   /// Ferme la session sur le serveur. Le jeton est lu au moment de l'envoi :
   /// il a pu être renouvelé juste avant, et l'ancien ne fermerait rien.
   Future<Map<String, dynamic>> logout() =>
@@ -202,18 +290,71 @@ class ApiClient {
     List<UploadFile> files,
   ) => _send('POST', path, fields: fields, files: files);
 
+  /// En-têtes pour afficher une image privée (Image.network).
+  Map<String, String> get imageHeaders => {
+    if (_access != null) 'Authorization': 'Bearer $_access',
+    if (_profile != null) 'X-Aphya-Profile': '$_profile',
+  };
+
+  /// Réponse reçue au fil de l'eau : un objet JSON par ligne (Aphya Bot).
+  /// Fermer l'abonnement coupe la connexion : le serveur arrête la réponse.
+  Stream<Map<String, dynamic>> stream(
+    String path,
+    Map<String, String> fields,
+    List<UploadFile> files,
+  ) async* {
+    // Une lecture simple d'abord : elle renouvelle le jeton s'il a expiré.
+    await get('me/');
+    final req = http.MultipartRequest('POST', ApiConfig.uri(path))
+      ..headers.addAll({
+        'Accept': 'application/x-ndjson, application/json',
+        'X-Aphya-Device': await DeviceDescription.header(),
+        ...imageHeaders,
+      })
+      ..fields.addAll(fields);
+    for (final f in files) {
+      req.files.add(
+        http.MultipartFile.fromBytes(f.field, f.bytes, filename: f.name),
+      );
+    }
+    final http.StreamedResponse res;
+    try {
+      res = await _http.send(req).timeout(const Duration(seconds: 90));
+    } catch (_) {
+      throw ApiException('Connexion impossible. Vérifiez votre réseau.');
+    }
+    if (res.statusCode != 200) {
+      final data = _decode(await http.Response.fromStream(res));
+      final detail = data['detail'];
+      throw ApiException(
+        detail is String && detail.isNotEmpty
+            ? detail
+            : 'Une erreur est survenue (${res.statusCode}).',
+        status: res.statusCode,
+        data: data,
+      );
+    }
+    final lines = res.stream
+        .transform(utf8.decoder)
+        .transform(const LineSplitter());
+    await for (final line in lines) {
+      if (line.isNotEmpty) yield jsonDecode(line) as Map<String, dynamic>;
+    }
+  }
+
   Future<http.Response> _request(
     String method,
     Uri uri, {
     Map<String, dynamic>? body,
     Map<String, String>? fields,
     List<UploadFile>? files,
+    bool anonymous = false,
   }) async {
     final headers = <String, String>{
       'Accept': 'application/json',
       'X-Aphya-Device': await DeviceDescription.header(),
-      if (_access != null) 'Authorization': 'Bearer $_access',
-      if (_profile != null) 'X-Aphya-Profile': '$_profile',
+      if (_access != null && !anonymous) 'Authorization': 'Bearer $_access',
+      if (_profile != null && !anonymous) 'X-Aphya-Profile': '$_profile',
     };
     if (files != null) {
       final req = http.MultipartRequest(method, uri)
@@ -262,6 +403,8 @@ class ApiClient {
         body: bodyOf?.call() ?? body,
         fields: fields,
         files: files,
+        // Connexion à un autre compte : sans les jetons de celui déjà ouvert.
+        anonymous: path.startsWith('login'),
       );
     } on TimeoutException {
       throw ApiException(
@@ -315,6 +458,9 @@ class ApiClient {
         // Réseau coupé ou serveur indisponible : on garde la session,
         // l'utilisateur reste connecté et pourra réessayer.
         throw ApiException('Connexion impossible. Vérifiez votre réseau.');
+      }
+      if (_trying) {
+        throw ApiException('Ce compte a été déconnecté.', status: 401);
       }
       // Seul le serveur peut mettre fin à la session : jeton refusé,
       // appareil déconnecté à distance, compte désactivé.

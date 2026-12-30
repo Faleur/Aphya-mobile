@@ -545,7 +545,7 @@ class _DoctorAdherencePatientViewState
                     minimumSize: const Size.fromHeight(50),
                   ),
                   icon: const Icon(Icons.edit_note_rounded),
-                  label: const Text('Écrire au patient'),
+                  label: const Text('Écrire'),
                 ),
               ],
             ),

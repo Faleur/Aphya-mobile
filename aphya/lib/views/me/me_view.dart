@@ -16,7 +16,7 @@ import '../messages/messages_view.dart';
 import '../prescriptions/prescriptions_view.dart';
 import '../profile/notifications_view.dart';
 import '../profile/profile_view.dart';
-import '../family/family_view.dart';
+import '../accounts/accounts_view.dart';
 import 'devices_view.dart';
 import 'help_view.dart';
 import 'invite_view.dart';
@@ -34,6 +34,7 @@ class MeView extends StatelessWidget {
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
     return PageList(
       top: 0,
+      bottom: 96,
       children: [
         _ProfileCard(user: user),
         const SizedBox(height: 14),
@@ -43,7 +44,12 @@ class MeView extends StatelessWidget {
               child: _Quick(
                 icon: Icons.folder_shared_rounded,
                 label: 'Mon dossier',
-                onTap: () => push(const DossierView(standalone: true)),
+                onTap: () => push(
+                  const RecordOpen(
+                    'dossier',
+                    child: DossierView(standalone: true),
+                  ),
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -68,16 +74,6 @@ class MeView extends StatelessWidget {
           title: 'Raccourcis',
           items: [
             MenuItem(
-              Icons.family_restroom_rounded,
-              'Ma famille',
-              subtitle: user.managed
-                  ? 'Revenir à mon profil ou changer de profil'
-                  : user.familyCount > 0
-                  ? '${user.familyCount} profil${user.familyCount > 1 ? 's' : ''} : enfants et proches'
-                  : 'Gérer le dossier d\'un enfant ou d\'un proche',
-              onTap: () => push(const FamilyView()),
-            ),
-            MenuItem(
               Icons.notifications_rounded,
               'Notifications',
               onTap: () => push(const NotificationsView()),
@@ -87,19 +83,28 @@ class MeView extends StatelessWidget {
               'Mes médecins',
               subtitle: 'Discussions, appels, rendez-vous',
               color: AppColors.success,
-              onTap: () => push(const MessagesView()),
+              onTap: () =>
+                  push(const RecordOpen('messages', child: MessagesView())),
             ),
             MenuItem(
               Icons.near_me_rounded,
               'Aphya Find',
               subtitle: 'Médecins et pharmacies proches',
-              onTap: () => push(const FindView(standalone: true)),
+              onTap: () => push(
+                const RecordOpen('find', child: FindView(standalone: true)),
+              ),
             ),
           ],
         ),
         MenuGroup(
           title: 'Mon compte',
           items: [
+            MenuItem(
+              Icons.switch_account_rounded,
+              'Se connecter à un autre compte',
+              subtitle: 'Mon enfant ou un proche',
+              onTap: () => push(const AccountsView()),
+            ),
             if (user.email.isNotEmpty)
               MenuItem(
                 Icons.mail_outline_rounded,

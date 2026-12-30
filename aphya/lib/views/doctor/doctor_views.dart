@@ -22,6 +22,7 @@ class DoctorShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const ProShell(
+    raised: {1},
     tabs: [
       (
         icon: Icons.home_outlined,
@@ -250,7 +251,7 @@ class _DoctorPatientsViewState extends State<DoctorPatientsView> {
                 }
               },
               icon: const Icon(Icons.person_add_alt_1_rounded, size: 19),
-              label: const Text('Ajouter un patient'),
+              label: const Text('Ajouter'),
             ),
           ),
         ),
@@ -790,7 +791,7 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
                   OutlinedButton.icon(
                     onPressed: () => setState(() => _items.add(_Item())),
                     icon: const Icon(Icons.add),
-                    label: const Text('Ajouter un médicament'),
+                    label: const Text('Médicament'),
                   ),
                 if (_error != null) ...[
                   const SizedBox(height: 14),
@@ -799,9 +800,7 @@ class _NewPrescriptionViewState extends State<NewPrescriptionView> {
                 const SizedBox(height: 16),
                 FilledButton(
                   onPressed: _busy ? null : () => _submit(),
-                  child: Text(
-                    _busy ? 'Envoi…' : "Enregistrer et envoyer l'ordonnance",
-                  ),
+                  child: Text(_busy ? 'Envoi…' : 'Envoyer'),
                 ),
                 const SizedBox(height: 8),
                 const Text(

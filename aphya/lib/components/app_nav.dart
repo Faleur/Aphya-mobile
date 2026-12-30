@@ -124,12 +124,16 @@ class AdaptiveShell extends StatelessWidget {
     required this.onChanged,
     required this.children,
     this.badges = const {},
+    this.floating,
   });
 
   final List<NavItem> items;
   final int index;
   final ValueChanged<int> onChanged;
   final List<Widget> children;
+
+  /// Petit bouton rond en bas à droite.
+  final Widget? floating;
 
   /// Pastille rouge par onglet (index → nombre).
   final Map<int, int> badges;
@@ -153,6 +157,7 @@ class AdaptiveShell extends StatelessWidget {
     if (!wide) {
       return Scaffold(
         body: body,
+        floatingActionButton: floating,
         bottomNavigationBar: AppNavigationBar(
           items: items,
           index: index,
@@ -162,6 +167,7 @@ class AdaptiveShell extends StatelessWidget {
       );
     }
     return Scaffold(
+      floatingActionButton: floating,
       body: Row(
         children: [
           DecoratedBox(

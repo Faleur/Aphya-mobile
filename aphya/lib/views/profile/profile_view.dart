@@ -11,6 +11,7 @@ import '../../components/dynamic_form.dart';
 import '../../components/ui.dart';
 import '../../utils/app_colors.dart';
 import '../../utils/app_theme.dart';
+import '../accounts/accounts_view.dart';
 import '../me/devices_view.dart';
 import '../me/help_view.dart';
 import '../me/invite_view.dart';
@@ -65,6 +66,12 @@ class _ProfileViewState extends State<ProfileView> {
                 padding: EdgeInsets.zero,
                 child: Column(
                   children: [
+                    _Link(
+                      Icons.switch_account_rounded,
+                      'Se connecter à un autre compte',
+                      () => _open(const AccountsView()),
+                    ),
+                    const Divider(height: 1, indent: 56),
                     _Link(
                       Icons.notifications_none_rounded,
                       'Notifications',

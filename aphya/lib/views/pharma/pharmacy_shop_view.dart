@@ -151,12 +151,16 @@ class _PharmacyShopViewState extends State<PharmacyShopView> {
                           if (lat != null) const SizedBox(width: 10),
                           Expanded(
                             child: OutlinedButton.icon(
-                              onPressed: () => launchUrl(
-                                Uri(
-                                  scheme: 'tel',
-                                  path: phone.replaceAll(' ', ''),
-                                ),
-                              ),
+                              onPressed: () {
+                                SessionScope.read(context).api.record('call');
+                                launchUrl(
+                                  Uri(
+                                    scheme: 'tel',
+                                    path: phone.replaceAll(' ', ''),
+                                  ),
+                                );
+                              },
+
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: Colors.white,
                                 side: BorderSide(

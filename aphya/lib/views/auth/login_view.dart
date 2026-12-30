@@ -10,7 +10,13 @@ import 'code_view.dart';
 import 'register_view.dart';
 
 class LoginView extends StatefulWidget {
-  const LoginView({super.key});
+  const LoginView({super.key, this.adding = false, this.identifier = ''});
+
+  /// Ajout d'un autre compte : celui déjà ouvert reste connecté.
+  final bool adding;
+
+  /// Identifiant déjà connu (compte à rouvrir).
+  final String identifier;
 
   @override
   State<LoginView> createState() => _LoginViewState();
@@ -18,11 +24,11 @@ class LoginView extends StatefulWidget {
 
 class _LoginViewState extends State<LoginView> {
   final _formKey = GlobalKey<FormState>();
-  final _identifier = TextEditingController();
+  late final _identifier = TextEditingController(text: widget.identifier);
   final _phone = PhoneController();
   final _password = TextEditingController();
 
-  bool _useEmail = false;
+  late bool _useEmail = widget.identifier.isNotEmpty;
   bool _busy = false;
   bool _submitted = false;
   String? _error;
@@ -53,12 +59,15 @@ class _LoginViewState extends State<LoginView> {
     final identifier = _useEmail
         ? _identifier.text.trim()
         : _phone.international;
+    final navigator = Navigator.of(context);
     try {
       // En cas de succès, l'accueil remplace cet écran (voir _Gate dans main.dart).
       final step = await SessionScope.read(
         context,
       ).login(identifier: identifier, password: _password.text);
-      if (step != null && mounted) {
+      if (step == null && widget.adding) {
+        navigator.popUntil((r) => r.isFirst);
+      } else if (step != null && mounted) {
         _password.clear();
         await Navigator.of(
           context,
@@ -86,8 +95,11 @@ class _LoginViewState extends State<LoginView> {
   @override
   Widget build(BuildContext context) {
     return AuthScaffold(
-      title: 'Connexion',
-      subtitle: 'Heureux de vous revoir.',
+      title: widget.adding ? 'Ajouter un compte' : 'Connexion',
+      subtitle: widget.adding
+          ? 'Votre compte actuel reste ouvert.'
+          : 'Heureux de vous revoir.',
+      showBack: widget.adding,
       children: [
         Form(
           key: _formKey,
@@ -114,6 +126,8 @@ class _LoginViewState extends State<LoginView> {
                           key: const ValueKey('email'),
                           controller: _identifier,
                           keyboardType: TextInputType.emailAddress,
+                          autocorrect: false,
+                          enableSuggestions: false,
                           textInputAction: TextInputAction.next,
                           autofillHints: const [
                             AutofillHints.email,

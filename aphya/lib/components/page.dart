@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../api/session.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_theme.dart';
 
@@ -604,4 +605,27 @@ String formatF(num value) {
     buf.write(s[i]);
   }
   return '$buf F';
+}
+
+/// Enregistre l'ouverture d'un écran par l'utilisateur. Les onglets se chargent
+/// d'avance : la requête seule ne dit pas que l'écran a été ouvert.
+class RecordOpen extends StatefulWidget {
+  const RecordOpen(this.name, {super.key, required this.child});
+
+  final String name;
+  final Widget child;
+
+  @override
+  State<RecordOpen> createState() => _RecordOpenState();
+}
+
+class _RecordOpenState extends State<RecordOpen> {
+  @override
+  void initState() {
+    super.initState();
+    SessionScope.read(context).api.record(widget.name);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
