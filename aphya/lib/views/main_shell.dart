@@ -102,10 +102,19 @@ class _MainShellState extends State<MainShell> {
       badge: cart.count,
       onPressed: () => _push(const CartView()),
     );
-    final bell = TopIconButton(
-      icon: Icons.notifications_none_rounded,
-      tooltip: 'Notifications',
-      onPressed: () => _push(const NotificationsView()),
+    final unread = SessionScope.of(context).unread;
+    final bell = ValueListenableBuilder<int>(
+      valueListenable: unread,
+      builder: (_, count, _) => TopIconButton(
+        icon: Icons.notifications_none_rounded,
+        tooltip: 'Notifications',
+        badge: count,
+        onPressed: () {
+          // Ouvrir la liste les marque comme lues.
+          unread.value = 0;
+          _push(const NotificationsView());
+        },
+      ),
     );
     Widget tab(String title, Widget body, {List<Widget> actions = const []}) =>
         Column(

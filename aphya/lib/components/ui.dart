@@ -148,6 +148,13 @@ class StatTile extends StatelessWidget {
     'Patients suivis': (Icons.groups_rounded, null),
     'Messages non lus': (Icons.forum_rounded, null),
     'Commandes à traiter': (Icons.shopping_bag_rounded, null),
+    'Paiements à vérifier': (Icons.phone_android_rounded, AppColors.warning),
+    "Ordonnances servies aujourd'hui": (
+      Icons.task_alt_rounded,
+      AppColors.success,
+    ),
+    'Péremption proche': (Icons.schedule_rounded, AppColors.warning),
+    'Numéro de garde': (Icons.call_rounded, null),
     'Stock faible': (Icons.inventory_2_rounded, AppColors.warning),
     'Lots périmés': (Icons.event_busy_rounded, AppColors.danger),
     'Ventes du jour (CDF)': (Icons.payments_rounded, AppColors.success),

@@ -111,6 +111,9 @@ class Session extends ChangeNotifier {
   /// Autres comptes ouverts sur ce téléphone.
   List<SavedAccount> get others => _others;
 
+  /// Notifications non lues (pastille de la cloche), donné par l'accueil.
+  final unread = ValueNotifier<int>(0);
+
   AppUser? get user => _user;
   bool get isRestoring => _restoring;
   bool get isLoggedIn => _user != null;
@@ -339,6 +342,7 @@ class Session extends ChangeNotifier {
     _user = null;
     _owner = null;
     _others = const [];
+    unread.value = 0;
     notifyListeners();
   }
 }

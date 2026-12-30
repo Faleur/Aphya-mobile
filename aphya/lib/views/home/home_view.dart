@@ -31,7 +31,11 @@ class HomeView extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
     return ApiLoader(
-      load: () => session.api.get('patient/home/'),
+      load: () async {
+        final data = await session.api.get('patient/home/');
+        session.unread.value = (data['unread'] as int?) ?? 0;
+        return data;
+      },
       builder: (context, data, reload) {
         final due = listOf(data['due']);
         final prescriptions = listOf(data['prescriptions']);
